@@ -4,7 +4,7 @@ import { ROLE_DESCRIPTIONS, ROLE_LABELS } from '../lib/roles';
 
 const SETUP_STAGES = [
   { title: 'Sign-in and user accounts', detail: 'Roles, password rules and the audit log', ready: true },
-  { title: 'Locations', detail: 'States, LGAs, wards, communities and PHCs', ready: false },
+  { title: 'Locations', detail: 'States, LGAs, wards, communities and PHCs', ready: true },
   { title: 'Screening tools', detail: 'PHQ-9 and GAD-7, versioned and approved by the safety team', ready: false },
   { title: 'Health worker app', detail: 'Offline consent, screening and referrals', ready: false },
   { title: 'Data requests and council decisions', detail: 'Review, voting and the access log', ready: false },

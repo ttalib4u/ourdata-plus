@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Home, KeyRound, LogOut, Menu, Users, X } from 'lucide-react';
+import { Home, KeyRound, LogOut, MapPin, Menu, Users, X } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { initialsOf } from '../lib/format';
 import { ROLE_LABELS, USER_ADMIN_ROLES } from '../lib/roles';
@@ -46,6 +46,13 @@ export function Layout() {
             <NavLink to="/users" onClick={close}>
               <Users size={18} aria-hidden="true" />
               Users
+            </NavLink>
+          )}
+
+         {isUserAdmin && (
+            <NavLink to="/locations" onClick={close}>
+              <MapPin size={18} aria-hidden="true" />
+              Locations
             </NavLink>
           )}
         </nav>

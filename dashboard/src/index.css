@@ -362,3 +362,13 @@ dialog.modal[open] { animation: dialog-in 160ms ease-out; }
   border: 0;
 }
 
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 12px; font-size: 0.88rem; color: var(--muted); }
+.breadcrumb a { color: var(--muted); text-decoration: none; }
+.breadcrumb a:hover { color: var(--indigo); text-decoration: underline; }
+.breadcrumb [aria-current='page'] { color: var(--ink); font-weight: 550; }
+.breadcrumb-item { display: inline-flex; align-items: center; gap: 4px; }
+.row-link { color: var(--ink); font-weight: 600; text-decoration: none; }
+.row-link:hover { color: var(--indigo); text-decoration: underline; }
+.panel > h2 { margin-bottom: 12px; }
+.empty-note { padding: 8px 0 4px; }
+

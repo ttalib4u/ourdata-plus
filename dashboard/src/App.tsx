@@ -6,6 +6,7 @@ import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { UsersPage } from './pages/UsersPage';
+import { LocationsPage } from './pages/LocationsPage';
 
 export default function App() {
   return (
@@ -32,6 +33,22 @@ export default function App() {
           element={
             <RequireAuth roles={USER_ADMIN_ROLES}>
               <UsersPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="locations"
+          element={
+            <RequireAuth roles={USER_ADMIN_ROLES}>
+              <LocationsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="locations/:id"
+          element={
+            <RequireAuth roles={USER_ADMIN_ROLES}>
+              <LocationsPage />
             </RequireAuth>
           }
         />
