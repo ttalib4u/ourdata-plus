@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/useAuth';
+import { AuthShell } from '../components/AuthShell';
+import { PasswordField } from '../components/fields';
 
 export function ChangePasswordPage() {
   const { user, changePassword } = useAuth();
@@ -19,11 +21,11 @@ export function ChangePasswordPage() {
     setError(null);
 
     if (newPassword.length < 12) {
-      setError('Use at least 12 characters.');
+      setError('Your new password needs at least 12 characters.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError('The new passwords do not match.');
+      setError('The two new passwords do not match.');
       return;
     }
 
@@ -33,69 +35,56 @@ export function ChangePasswordPage() {
       navigate('/', { replace: true });
     } catch (err) {
       if (err instanceof ApiError) setError(err.issues[0]?.message ?? err.message);
-      else setError('Could not reach the server. Check your connection.');
+      else setError('Could not reach the server. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="center-screen">
-      <form className="card auth-card" onSubmit={handleSubmit}>
-        <div className="brand large">
-          OurData<span>+</span>
-        </div>
-        <h1>Change password</h1>
+    <AuthShell>
+      <h1>Change password</h1>
+      <p className="muted lead">
+        {forced
+          ? 'Choose your own password before continuing. Your temporary one stops working once you save.'
+          : 'You will stay signed in on this device after saving.'}
+      </p>
 
-        {forced && (
-          <div className="alert info">For your security, choose a new password before continuing.</div>
-        )}
+      <form onSubmit={handleSubmit}>
         {error && (
           <div className="alert error" role="alert">
             {error}
           </div>
         )}
-
-        <label>
-          Current password
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            required
-          />
-        </label>
-        <label>
-          New password (at least 12 characters)
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            required
-          />
-        </label>
-        <label>
-          Confirm new password
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-          />
-        </label>
-
-        <button type="submit" disabled={busy}>
+        <PasswordField
+          label={forced ? 'Temporary password' : 'Current password'}
+          autoComplete="current-password"
+          value={currentPassword}
+          onChange={setCurrentPassword}
+        />
+        <PasswordField
+          label="New password"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={setNewPassword}
+          hint="At least 12 characters. A short sentence is easy to remember."
+        />
+        <PasswordField
+          label="Confirm new password"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={setConfirmPassword}
+        />
+        <button type="submit" className="block" disabled={busy}>
           {busy ? 'Saving…' : 'Save new password'}
         </button>
-        {!forced && (
-          <p>
-            <Link to="/">Back to dashboard</Link>
-          </p>
-        )}
       </form>
-    </div>
+
+      {!forced && (
+        <Link to="/" className="back">
+          Back to overview
+        </Link>
+      )}
+    </AuthShell>
   );
 }

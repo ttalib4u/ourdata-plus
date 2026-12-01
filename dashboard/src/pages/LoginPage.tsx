@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/useAuth';
+import { AuthShell } from '../components/AuthShell';
+import { PasswordField, TextField } from '../components/fields';
 
 export function LoginPage() {
   const { status, login } = useAuth();
@@ -24,52 +26,38 @@ export function LoginPage() {
       await login(email, password);
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reach the server. Check your connection.');
+      setError(err instanceof ApiError ? err.message : 'Could not reach the server. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="center-screen">
-      <form className="card auth-card" onSubmit={handleSubmit}>
-        <div className="brand large">
-          OurData<span>+</span>
-        </div>
-        <h1>Sign in</h1>
-        <p className="muted">Council dashboard</p>
+    <AuthShell>
+      <h1>Sign in</h1>
+      <p className="muted lead">Use the account your administrator created for you.</p>
 
+      <form onSubmit={handleSubmit}>
         {error && (
           <div className="alert error" role="alert">
             {error}
           </div>
         )}
-
-        <label>
-          Email
-          <input
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-
-        <button type="submit" disabled={busy}>
+        <TextField
+          label="Email"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <PasswordField label="Password" autoComplete="current-password" value={password} onChange={setPassword} />
+        <button type="submit" className="block" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-    </div>
+
+      <p className="hint center">Forgot your password? Ask your administrator to reset it.</p>
+    </AuthShell>
   );
 }

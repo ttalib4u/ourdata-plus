@@ -1,32 +1,79 @@
+import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { Home, KeyRound, LogOut, Menu, Users, X } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
-import { USER_ADMIN_ROLES } from '../lib/roles';
+import { initialsOf } from '../lib/format';
+import { ROLE_LABELS, USER_ADMIN_ROLES } from '../lib/roles';
+import { Brand } from './Brand';
 
 export function Layout() {
   const { user, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const close = () => setMenuOpen(false);
+
   const isUserAdmin = !!user?.roles.some((r) => USER_ADMIN_ROLES.includes(r));
+  const primaryRole = user?.roles[0] ? ROLE_LABELS[user.roles[0]] : '';
 
   return (
-    <div>
-      <header className="topbar">
-        <div className="brand">
-          OurData<span>+</span>
+    <div className={menuOpen ? 'shell menu-open' : 'shell'}>
+      <header className="mobile-bar">
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+        >
+          <Menu size={20} />
+        </button>
+        <Brand />
+      </header>
+
+      <aside className="sidebar" aria-label="Main navigation">
+        <div className="sidebar-top">
+          <Brand />
+          <button type="button" className="icon-button sidebar-close" aria-label="Close menu" onClick={close}>
+            <X size={20} />
+          </button>
         </div>
-        <nav className="nav">
-          <NavLink to="/" end>
-            Home
+
+        <nav className="sidebar-nav">
+          <NavLink to="/" end onClick={close}>
+            <Home size={18} aria-hidden="true" />
+            Overview
           </NavLink>
-          {isUserAdmin && <NavLink to="/users">Users</NavLink>}
+          {isUserAdmin && (
+            <NavLink to="/users" onClick={close}>
+              <Users size={18} aria-hidden="true" />
+              Users
+            </NavLink>
+          )}
         </nav>
-        <div className="account">
-          <span className="muted">{user?.fullName}</span>
-          <NavLink to="/change-password">Change password</NavLink>
-          <button type="button" className="link-button" onClick={() => void logout()}>
+
+        <div className="sidebar-account">
+          <div className="account-row">
+            <span className="avatar" aria-hidden="true">
+              {initialsOf(user?.fullName ?? '')}
+            </span>
+            <div className="account-text">
+              <strong>{user?.fullName}</strong>
+              <span>{primaryRole}</span>
+            </div>
+          </div>
+          <NavLink to="/change-password" className="account-link" onClick={close}>
+            <KeyRound size={16} aria-hidden="true" />
+            Change password
+          </NavLink>
+          <button type="button" className="account-link" onClick={() => void logout()}>
+            <LogOut size={16} aria-hidden="true" />
             Sign out
           </button>
         </div>
-      </header>
-      <main className="page">
+      </aside>
+
+      {menuOpen && <div className="scrim" onClick={close} aria-hidden="true" />}
+
+      <main className="content">
         <Outlet />
       </main>
     </div>

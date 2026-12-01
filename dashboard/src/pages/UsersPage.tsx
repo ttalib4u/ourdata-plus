@@ -1,7 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Search, UserPlus } from 'lucide-react';
 import { api, ApiError, type SessionUser } from '../api/client';
 import { useAuth } from '../auth/useAuth';
+import { TextField } from '../components/fields';
+import { Modal } from '../components/Modal';
+import { formatDateTime, initialsOf } from '../lib/format';
 import { ROLES, ROLE_LABELS, type Role } from '../lib/roles';
 
 type AdminUser = SessionUser;
@@ -11,11 +15,13 @@ function errorMessage(err: unknown): string {
     const issue = err.issues[0];
     return issue ? `${issue.path}: ${issue.message}` : err.message;
   }
-  return 'Could not reach the server. Check your connection.';
+  return 'Could not reach the server. Check your connection and try again.';
 }
 
-function formatDate(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : 'Never';
+function StatusBadge({ user }: { user: AdminUser }) {
+  if (!user.isActive) return <span className="status status-off">Deactivated</span>;
+  if (user.mustChangePassword) return <span className="status status-pending">Awaiting first sign-in</span>;
+  return <span className="status status-on">Active</span>;
 }
 
 interface RolePickerProps {
@@ -29,7 +35,7 @@ function RolePicker({ value, onChange, allowSystemAdmin }: RolePickerProps) {
   return (
     <div className="role-picker">
       {options.map((role) => (
-        <label key={role} className="checkbox">
+        <label key={role} className="role-option">
           <input
             type="checkbox"
             checked={value.includes(role)}
@@ -54,19 +60,20 @@ function TempPasswordNotice({ email, password, onClose }: NoticeProps) {
     <div className="alert success" role="status">
       <div>
         <strong>Temporary password for {email}</strong>
-        <p>Share it privately. It is shown only once, and they must change it at first sign-in.</p>
+        <p>Share it privately. It’s shown only once, and they’ll choose their own at first sign-in.</p>
         <code className="secret">{password}</code>
       </div>
       <div className="actions">
         <button
           type="button"
+          className="secondary"
           onClick={() => {
             void navigator.clipboard.writeText(password).then(() => setCopied(true));
           }}
         >
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? 'Copied' : 'Copy password'}
         </button>
-        <button type="button" className="secondary" onClick={onClose}>
+        <button type="button" onClick={onClose}>
           Done
         </button>
       </div>
@@ -74,13 +81,13 @@ function TempPasswordNotice({ email, password, onClose }: NoticeProps) {
   );
 }
 
-interface CreateUserFormProps {
+interface CreateUserDialogProps {
   allowSystemAdmin: boolean;
+  onClose: () => void;
   onCreated: (email: string, password: string) => void;
 }
 
-function CreateUserForm({ allowSystemAdmin, onCreated }: CreateUserFormProps) {
-  const [open, setOpen] = useState(false);
+function CreateUserDialog({ allowSystemAdmin, onClose, onCreated }: CreateUserDialogProps) {
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -94,11 +101,7 @@ function CreateUserForm({ allowSystemAdmin, onCreated }: CreateUserFormProps) {
       }),
     onSuccess: (data) => {
       onCreated(data.user.email, data.temporaryPassword);
-      setEmail('');
-      setFullName('');
-      setPhone('');
-      setRoles([]);
-      setOpen(false);
+      onClose();
     },
   });
 
@@ -107,179 +110,158 @@ function CreateUserForm({ allowSystemAdmin, onCreated }: CreateUserFormProps) {
     mutation.mutate();
   }
 
-  if (!open) {
-    return (
-      <div className="toolbar">
-        <button type="button" onClick={() => setOpen(true)}>
-          Add user
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <form className="card" onSubmit={handleSubmit}>
-      <h2>Add user</h2>
-      {mutation.isError && <div className="alert error">{errorMessage(mutation.error)}</div>}
-
-      <div className="grid-2">
-        <label>
-          Full name
-          <input value={fullName} onChange={(e) => setFullName(e.target.value)} required minLength={2} />
-        </label>
-        <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <label>
-          Phone (optional)
-          <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-        </label>
-      </div>
-
-      <fieldset>
-        <legend>Roles</legend>
-        <RolePicker value={roles} onChange={setRoles} allowSystemAdmin={allowSystemAdmin} />
-      </fieldset>
-
-      <div className="actions">
-        <button type="submit" disabled={mutation.isPending || roles.length === 0}>
-          {mutation.isPending ? 'Creating…' : 'Create user'}
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            mutation.reset();
-            setOpen(false);
-          }}
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+    <Modal
+      title="Add user"
+      description="They’ll get a temporary password and choose their own at first sign-in."
+      onClose={onClose}
+    >
+      <form onSubmit={handleSubmit}>
+        {mutation.isError && <div className="alert error">{errorMessage(mutation.error)}</div>}
+        <div className="form-grid">
+          <TextField label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required minLength={2} />
+          <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </div>
+        <TextField label="Phone (optional)" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <fieldset>
+          <legend>Roles</legend>
+          <RolePicker value={roles} onChange={setRoles} allowSystemAdmin={allowSystemAdmin} />
+        </fieldset>
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" disabled={mutation.isPending || roles.length === 0}>
+            {mutation.isPending ? 'Creating…' : 'Create user'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
-interface UserRowProps {
+interface ManageUserDialogProps {
   user: AdminUser;
   isSelf: boolean;
   allowSystemAdmin: boolean;
+  onClose: () => void;
   onChanged: () => void;
   onPasswordReset: (password: string) => void;
 }
 
-function UserRowView({ user, isSelf, allowSystemAdmin, onChanged, onPasswordReset }: UserRowProps) {
-  const [editing, setEditing] = useState(false);
+function ManageUserDialog({ user, isSelf, allowSystemAdmin, onClose, onChanged, onPasswordReset }: ManageUserDialogProps) {
+  const [fullName, setFullName] = useState(user.fullName);
+  const [phone, setPhone] = useState(user.phone ?? '');
   const [roles, setRoles] = useState<Role[]>(user.roles);
   const isProtected = user.roles.includes('system_admin') && !allowSystemAdmin;
 
-  const update = useMutation({
-    mutationFn: (body: { roles?: Role[]; isActive?: boolean }) =>
-      api(`/users/${user.id}`, { method: 'PATCH', body }),
+  const save = useMutation({
+    mutationFn: () =>
+      api(`/users/${user.id}`, { method: 'PATCH', body: { fullName, phone: phone.trim() || null, roles } }),
     onSuccess: () => {
-      setEditing(false);
       onChanged();
+      onClose();
     },
   });
 
-  const reset = useMutation({
+  const toggleActive = useMutation({
+    mutationFn: () => api(`/users/${user.id}`, { method: 'PATCH', body: { isActive: !user.isActive } }),
+    onSuccess: () => {
+      onChanged();
+      onClose();
+    },
+  });
+
+  const resetPassword = useMutation({
     mutationFn: () => api<{ temporaryPassword: string }>(`/users/${user.id}/reset-password`, { method: 'POST' }),
     onSuccess: (data) => {
       onPasswordReset(data.temporaryPassword);
       onChanged();
+      onClose();
     },
   });
 
-  const error = update.error ?? reset.error;
-  const status = !user.isActive ? 'Deactivated' : user.mustChangePassword ? 'Awaiting first sign-in' : 'Active';
+  const error = save.error ?? toggleActive.error ?? resetPassword.error;
+
+  if (isProtected) {
+    return (
+      <Modal title={user.fullName} description={user.email} onClose={onClose}>
+        <div className="alert info">Only a system administrator can change this account.</div>
+        <div className="modal-actions">
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    save.mutate();
+  }
 
   return (
-    <tr className={user.isActive ? '' : 'inactive'}>
-      <td>
-        {user.fullName}
-        {isSelf && <span className="muted"> (you)</span>}
-      </td>
-      <td>{user.email}</td>
-      <td>
-        {editing ? (
-          <RolePicker value={roles} onChange={setRoles} allowSystemAdmin={allowSystemAdmin} />
-        ) : (
-          <ul className="tags">
-            {user.roles.map((role) => (
-              <li key={role} className="tag">
-                {ROLE_LABELS[role]}
-              </li>
-            ))}
-          </ul>
-        )}
-        {error && <div className="alert error small">{errorMessage(error)}</div>}
-      </td>
-      <td>{status}</td>
-      <td>{formatDate(user.lastLoginAt)}</td>
-      <td>
-        <div className="row-actions">
-          {isProtected ? (
-            <span className="muted">Protected</span>
-          ) : editing ? (
-            <>
-              <button
-                type="button"
-                onClick={() => update.mutate({ roles })}
-                disabled={update.isPending || roles.length === 0}
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  setRoles(user.roles);
-                  setEditing(false);
-                }}
-              >
-                Cancel
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  setRoles(user.roles);
-                  setEditing(true);
-                }}
-              >
-                Edit roles
-              </button>
-              {!isSelf && (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={reset.isPending}
-                  onClick={() => {
-                    if (window.confirm(`Reset the password for ${user.fullName}?`)) reset.mutate();
-                  }}
-                >
-                  Reset password
-                </button>
-              )}
-              {!isSelf && (
-                <button
-                  type="button"
-                  className={user.isActive ? 'danger' : 'secondary'}
-                  disabled={update.isPending}
-                  onClick={() => update.mutate({ isActive: !user.isActive })}
-                >
-                  {user.isActive ? 'Deactivate' : 'Activate'}
-                </button>
-              )}
-            </>
-          )}
+    <Modal title={user.fullName} description={user.email} onClose={onClose}>
+      <form onSubmit={handleSubmit}>
+        {error && <div className="alert error">{errorMessage(error)}</div>}
+        <div className="form-grid">
+          <TextField label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required minLength={2} />
+          <TextField label="Phone (optional)" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </div>
-      </td>
-    </tr>
+        <fieldset>
+          <legend>Roles</legend>
+          <RolePicker value={roles} onChange={setRoles} allowSystemAdmin={allowSystemAdmin} />
+        </fieldset>
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" disabled={save.isPending || roles.length === 0}>
+            {save.isPending ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
+      </form>
+
+      {!isSelf && (
+        <section className="access-zone" aria-label="Account access">
+          <div className="access-row">
+            <div>
+              <h3>Reset password</h3>
+              <p className="muted">Signs them out everywhere and creates a new temporary password.</p>
+            </div>
+            <button
+              type="button"
+              className="secondary small"
+              disabled={resetPassword.isPending}
+              onClick={() => {
+                if (window.confirm(`Reset the password for ${user.fullName}?`)) resetPassword.mutate();
+              }}
+            >
+              Reset password
+            </button>
+          </div>
+          <div className="access-row">
+            <div>
+              <h3>{user.isActive ? 'Deactivate account' : 'Activate account'}</h3>
+              <p className="muted">
+                {user.isActive
+                  ? 'They can no longer sign in. Their actions stay in the audit log.'
+                  : 'They can sign in again with their existing password.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              className={user.isActive ? 'danger small' : 'secondary small'}
+              disabled={toggleActive.isPending}
+              onClick={() => toggleActive.mutate()}
+            >
+              {user.isActive ? 'Deactivate' : 'Activate'}
+            </button>
+          </div>
+        </section>
+      )}
+    </Modal>
   );
 }
 
@@ -287,6 +269,10 @@ export function UsersPage() {
   const { user: me } = useAuth();
   const isSystemAdmin = !!me?.roles.includes('system_admin');
   const queryClient = useQueryClient();
+
+  const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [selected, setSelected] = useState<AdminUser | null>(null);
   const [notice, setNotice] = useState<{ email: string; password: string } | null>(null);
 
   const usersQuery = useQuery({
@@ -298,11 +284,30 @@ export function UsersPage() {
     void queryClient.invalidateQueries({ queryKey: ['users'] });
   };
 
+  const allUsers = usersQuery.data?.users;
+  const users = useMemo(() => {
+    const list = allUsers ?? [];
+    const term = search.trim().toLowerCase();
+    if (!term) return list;
+    return list.filter(
+      (u) =>
+        u.fullName.toLowerCase().includes(term) ||
+        u.email.toLowerCase().includes(term) ||
+        u.roles.some((r) => ROLE_LABELS[r].toLowerCase().includes(term)),
+    );
+  }, [allUsers, search]);
+
   return (
     <>
       <div className="page-header">
-        <h1>Users</h1>
-        <p className="muted">People who can sign in to the dashboard or the health worker app.</p>
+        <div>
+          <h1>Users</h1>
+          <p className="muted">People who can sign in to the dashboard or the health worker app.</p>
+        </div>
+        <button type="button" onClick={() => setCreating(true)}>
+          <UserPlus size={18} aria-hidden="true" />
+          Add user
+        </button>
       </div>
 
       {notice && (
@@ -314,47 +319,114 @@ export function UsersPage() {
         />
       )}
 
-      <CreateUserForm
-        allowSystemAdmin={isSystemAdmin}
-        onCreated={(email, password) => {
-          setNotice({ email, password });
-          refresh();
-        }}
-      />
+      <section className="panel">
+        <div className="panel-toolbar">
+          <label className="search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Search by name, email or role"
+              aria-label="Search users"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          {allUsers && (
+            <span className="muted small">
+              {users.length} of {allUsers.length} {allUsers.length === 1 ? 'user' : 'users'}
+            </span>
+          )}
+        </div>
 
-      <section className="card">
-        <h2>All users</h2>
-        {usersQuery.isPending && <p className="muted">Loading…</p>}
+        {usersQuery.isPending && <p className="muted">Loading users…</p>}
         {usersQuery.isError && <div className="alert error">{errorMessage(usersQuery.error)}</div>}
-        {usersQuery.data && (
+
+        {allUsers && (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Email</th>
+                  <th>Person</th>
                   <th>Roles</th>
                   <th>Status</th>
                   <th>Last sign-in</th>
-                  <th>Actions</th>
+                  <th className="right">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {usersQuery.data.users.map((u) => (
-                  <UserRowView
-                    key={u.id}
-                    user={u}
-                    isSelf={u.id === me?.id}
-                    allowSystemAdmin={isSystemAdmin}
-                    onChanged={refresh}
-                    onPasswordReset={(password) => setNotice({ email: u.email, password })}
-                  />
+                {users.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="empty">
+                      No users match “{search}”. Try a name, email or role.
+                    </td>
+                  </tr>
+                )}
+                {users.map((u) => (
+                  <tr key={u.id} className={u.isActive ? undefined : 'inactive'}>
+                    <td>
+                      <div className="person">
+                        <span className="avatar" aria-hidden="true">
+                          {initialsOf(u.fullName)}
+                        </span>
+                        <div className="person-text">
+                          <strong>
+                            {u.fullName}
+                            {u.id === me?.id && <span className="muted"> (you)</span>}
+                          </strong>
+                          <span>{u.email}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <ul className="tags">
+                        {u.roles.map((role) => (
+                          <li key={role} className="tag">
+                            {ROLE_LABELS[role]}
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                    <td>
+                      <StatusBadge user={u} />
+                    </td>
+                    <td className="date">{formatDateTime(u.lastLoginAt)}</td>
+                    <td className="right">
+                      <button type="button" className="secondary small" onClick={() => setSelected(u)}>
+                        Manage
+                      </button>
+                    </td>
+                  </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
       </section>
+
+      {creating && (
+        <CreateUserDialog
+          allowSystemAdmin={isSystemAdmin}
+          onClose={() => setCreating(false)}
+          onCreated={(email, password) => {
+            setNotice({ email, password });
+            refresh();
+          }}
+        />
+      )}
+
+      {selected && (
+        <ManageUserDialog
+          key={selected.id}
+          user={selected}
+          isSelf={selected.id === me?.id}
+          allowSystemAdmin={isSystemAdmin}
+          onClose={() => setSelected(null)}
+          onChanged={refresh}
+          onPasswordReset={(password) => setNotice({ email: selected.email, password })}
+        />
+      )}
     </>
   );
 }
