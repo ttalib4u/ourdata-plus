@@ -5,6 +5,7 @@ import { pool } from './db.js';
 import { errorHandler } from './lib/errors.js';
 import { authRouter } from './modules/auth/routes.js';
 import { usersRouter } from './modules/users/routes.js';
+import { locationsRouter } from './modules/locations/routes.js';
 
 export function createApp() {
   const app = express();
@@ -32,6 +33,7 @@ export function createApp() {
 
   api.use('/auth', authRouter);
   api.use('/users', usersRouter);
+  api.use('/locations', locationsRouter);
 
   app.use('/api', api);
 
