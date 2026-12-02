@@ -155,6 +155,17 @@ toolsRouter.get('/published', async (_req: Request, res: Response) => {
   });
 });
 
+const draftPreviewSchema = z.object({
+  definition: definitionSchema,
+  answers: z.record(z.string(), z.number().int()),
+});
+
+// Preview any definition without saving it, used by the builder's Preview tab
+toolsRouter.post('/preview', async (req: Request, res: Response) => {
+  const { definition, answers } = draftPreviewSchema.parse(req.body);
+  res.json({ result: evaluate(definition, answers) });
+});
+
 const createToolSchema = z.object({
   code: z
     .string()

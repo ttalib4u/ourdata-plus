@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Home, KeyRound, LogOut, MapPin, Menu, Users, X } from 'lucide-react';
+import { ClipboardList, Home, KeyRound, LogOut, MapPin, Menu, Users, X } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { initialsOf } from '../lib/format';
-import { ROLE_LABELS, USER_ADMIN_ROLES } from '../lib/roles';
+import { ROLE_LABELS, TOOL_ROLES, USER_ADMIN_ROLES } from '../lib/roles';
 import { Brand } from './Brand';
 
 export function Layout() {
@@ -12,6 +12,7 @@ export function Layout() {
   const close = () => setMenuOpen(false);
 
   const isUserAdmin = !!user?.roles.some((r) => USER_ADMIN_ROLES.includes(r));
+  const canSeeTools = !!user?.roles.some((r) => TOOL_ROLES.includes(r));
   const primaryRole = user?.roles[0] ? ROLE_LABELS[user.roles[0]] : '';
 
   return (
@@ -42,17 +43,22 @@ export function Layout() {
             <Home size={18} aria-hidden="true" />
             Overview
           </NavLink>
+          {canSeeTools && (
+            <NavLink to="/tools" onClick={close}>
+              <ClipboardList size={18} aria-hidden="true" />
+              Screening tools
+            </NavLink>
+          )}
+          {isUserAdmin && (
+            <NavLink to="/locations" onClick={close}>
+              <MapPin size={18} aria-hidden="true" />
+              Locations
+            </NavLink>
+          )}
           {isUserAdmin && (
             <NavLink to="/users" onClick={close}>
               <Users size={18} aria-hidden="true" />
               Users
-            </NavLink>
-          )}
-
-         {isUserAdmin && (
-            <NavLink to="/locations" onClick={close}>
-              <MapPin size={18} aria-hidden="true" />
-              Locations
             </NavLink>
           )}
         </nav>

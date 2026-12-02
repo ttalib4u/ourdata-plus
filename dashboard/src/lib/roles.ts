@@ -31,3 +31,5 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
 };
 
 export const USER_ADMIN_ROLES: Role[] = ['system_admin', 'host_admin'];
+
+export const TOOL_ROLES: Role[] = ['system_admin', 'host_admin', 'safety_committee'];

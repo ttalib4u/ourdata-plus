@@ -1,12 +1,14 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
-import { USER_ADMIN_ROLES } from './lib/roles';
+import { TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { HomePage } from './pages/HomePage';
-import { LoginPage } from './pages/LoginPage';
-import { UsersPage } from './pages/UsersPage';
 import { LocationsPage } from './pages/LocationsPage';
+import { LoginPage } from './pages/LoginPage';
+import { ToolsPage } from './pages/ToolsPage';
+import { ToolVersionPage } from './pages/ToolVersionPage';
+import { UsersPage } from './pages/UsersPage';
 
 export default function App() {
   return (
@@ -49,6 +51,22 @@ export default function App() {
           element={
             <RequireAuth roles={USER_ADMIN_ROLES}>
               <LocationsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="tools"
+          element={
+            <RequireAuth roles={TOOL_ROLES}>
+              <ToolsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="tools/versions/:versionId"
+          element={
+            <RequireAuth roles={TOOL_ROLES}>
+              <ToolVersionPage />
             </RequireAuth>
           }
         />
