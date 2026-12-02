@@ -12,7 +12,8 @@
     "start": "node dist/server.js",
     "migrate": "tsx src/migrate.ts",
     "typecheck": "tsc --noEmit",
-    "create-admin": "tsx src/scripts/create-admin.ts"
+    "create-admin": "tsx src/scripts/create-admin.ts",
+    "seed:tools": "tsx src/scripts/seed-tools.ts"
   },
   "license": "ISC",
   "type": "module",

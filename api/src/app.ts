@@ -6,6 +6,7 @@ import { errorHandler } from './lib/errors.js';
 import { authRouter } from './modules/auth/routes.js';
 import { usersRouter } from './modules/users/routes.js';
 import { locationsRouter } from './modules/locations/routes.js';
+import { toolsRouter } from './modules/screening-tools/routes.js';
 
 export function createApp() {
   const app = express();
@@ -34,6 +35,7 @@ export function createApp() {
   api.use('/auth', authRouter);
   api.use('/users', usersRouter);
   api.use('/locations', locationsRouter);
+  api.use('/screening-tools', toolsRouter);
 
   app.use('/api', api);
 
