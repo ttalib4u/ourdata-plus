@@ -6,6 +6,8 @@ export interface SessionUser {
   fullName: string;
   phone: string | null;
   roles: Role[];
+  phcId: string | null;
+  phcName: string | null;
   isActive: boolean;
   mustChangePassword: boolean;
   lastLoginAt: string | null;

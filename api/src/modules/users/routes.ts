@@ -5,7 +5,7 @@ import { audit } from '../../lib/audit.js';
 import { HttpError } from '../../lib/errors.js';
 import { generateTemporaryPassword, hashPassword } from '../../lib/passwords.js';
 import { ROLES, USER_ADMIN_ROLES, type Role } from '../../lib/roles.js';
-import { toPublicUser, USER_SELECT, type UserRow } from '../../lib/users.js';
+import { PHC_ROLES, toPublicUser, USER_SELECT, type UserRow } from '../../lib/users.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 
 export const usersRouter = Router();
@@ -19,12 +19,14 @@ const createSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   phone: z.string().trim().max(20).nullish(),
   roles: roleList,
+  phcId: z.string().uuid().nullish(),
 });
 
 const updateSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().max(20).nullish(),
   roles: roleList.optional(),
+  phcId: z.string().uuid().nullable().optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -43,6 +45,33 @@ async function loadUser(id: string): Promise<UserRow> {
   return user;
 }
 
+/**
+ * Health workers must have exactly one active PHC. Facility heads may have one.
+ * Anyone else is never linked to a PHC. Returns the PHC id to store.
+ */
+async function resolvePhc(roles: Role[], phcId: string | null | undefined, previousPhcId: string | null) {
+  const needsPhc = roles.includes('health_worker');
+  const mayHavePhc = roles.some((r) => PHC_ROLES.includes(r));
+
+  if (!mayHavePhc) return null;
+
+  const chosen = phcId === undefined ? previousPhcId : phcId;
+  if (!chosen) {
+    if (needsPhc) throw new HttpError(400, 'phc_required', 'Choose the PHC this health worker is assigned to');
+    return null;
+  }
+
+  if (chosen !== previousPhcId) {
+    const { rows } = await pool.query<{ is_active: boolean }>(
+      `SELECT is_active FROM core.locations WHERE id = $1 AND level = 'phc'`,
+      [chosen],
+    );
+    if (!rows[0]) throw new HttpError(400, 'invalid_phc', 'That PHC was not found');
+    if (!rows[0].is_active) throw new HttpError(400, 'inactive_phc', 'That PHC is deactivated. Choose an active one.');
+  }
+  return chosen;
+}
+
 usersRouter.get('/', async (_req: Request, res: Response) => {
   const { rows } = await pool.query<UserRow>(`${USER_SELECT} GROUP BY u.id ORDER BY u.full_name`);
   res.json({ users: rows.map(toPublicUser) });
@@ -51,6 +80,7 @@ usersRouter.get('/', async (_req: Request, res: Response) => {
 usersRouter.post('/', async (req: Request, res: Response) => {
   const input = createSchema.parse(req.body);
   assertCanGrant(req.user!.roles, input.roles);
+  const phcId = await resolvePhc(input.roles, input.phcId, null);
 
   const temporaryPassword = generateTemporaryPassword();
   const passwordHash = await hashPassword(temporaryPassword);
@@ -59,9 +89,9 @@ usersRouter.post('/', async (req: Request, res: Response) => {
     let userId: string;
     try {
       const inserted = await client.query<{ id: string }>(
-        `INSERT INTO core.users (email, full_name, phone, password_hash)
-         VALUES ($1, $2, $3, $4) RETURNING id`,
-        [input.email, input.fullName, input.phone ?? null, passwordHash],
+        `INSERT INTO core.users (email, full_name, phone, password_hash, phc_id)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [input.email, input.fullName, input.phone ?? null, passwordHash, phcId],
       );
       userId = inserted.rows[0].id;
     } catch (err) {
@@ -77,7 +107,12 @@ usersRouter.post('/', async (req: Request, res: Response) => {
 
     await audit(
       req,
-      { action: 'user.created', entityType: 'user', entityId: userId, details: { email: input.email, roles: input.roles } },
+      {
+        action: 'user.created',
+        entityType: 'user',
+        entityId: userId,
+        details: { email: input.email, roles: input.roles, phcId },
+      },
       client,
     );
     return userId;
@@ -104,15 +139,20 @@ usersRouter.patch('/:id', async (req: Request, res: Response) => {
   }
   if (input.roles) assertCanGrant(actor.roles, input.roles);
 
+  const finalRoles = input.roles ?? before.roles;
+  const phcChanging = input.roles !== undefined || input.phcId !== undefined;
+  const phcId = phcChanging ? await resolvePhc(finalRoles, input.phcId, before.phc_id) : before.phc_id;
+
   await withTransaction(async (client) => {
     await client.query(
       `UPDATE core.users
           SET full_name = COALESCE($2, full_name),
               phone = CASE WHEN $3::boolean THEN $4 ELSE phone END,
               is_active = COALESCE($5, is_active),
+              phc_id = $6,
               updated_at = now()
         WHERE id = $1`,
-      [id, input.fullName ?? null, input.phone !== undefined, input.phone ?? null, input.isActive ?? null],
+      [id, input.fullName ?? null, input.phone !== undefined, input.phone ?? null, input.isActive ?? null, phcId],
     );
 
     if (input.roles) {
@@ -131,7 +171,12 @@ usersRouter.patch('/:id', async (req: Request, res: Response) => {
 
     await audit(
       req,
-      { action: 'user.updated', entityType: 'user', entityId: id, details: { changes: input, previousRoles: before.roles } },
+      {
+        action: 'user.updated',
+        entityType: 'user',
+        entityId: id,
+        details: { changes: input, previousRoles: before.roles, previousPhcId: before.phc_id, phcId },
+      },
       client,
     );
   });

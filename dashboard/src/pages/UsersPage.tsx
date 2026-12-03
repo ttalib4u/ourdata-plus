@@ -1,21 +1,24 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, UserPlus } from 'lucide-react';
-import { api, ApiError, type SessionUser } from '../api/client';
+import { api, type SessionUser } from '../api/client';
 import { useAuth } from '../auth/useAuth';
 import { TextField } from '../components/fields';
 import { Modal } from '../components/Modal';
+import { PhcSelect } from '../components/PhcSelect';
+import { errorMessage } from '../lib/errors';
 import { formatDateTime, initialsOf } from '../lib/format';
 import { ROLES, ROLE_LABELS, type Role } from '../lib/roles';
 
 type AdminUser = SessionUser;
 
-function errorMessage(err: unknown): string {
-  if (err instanceof ApiError) {
-    const issue = err.issues[0];
-    return issue ? `${issue.path}: ${issue.message}` : err.message;
-  }
-  return 'Could not reach the server. Check your connection and try again.';
+const PHC_ROLES: Role[] = ['health_worker', 'facility_head'];
+
+function phcRules(roles: Role[]) {
+  return {
+    show: roles.some((r) => PHC_ROLES.includes(r)),
+    required: roles.includes('health_worker'),
+  };
 }
 
 function StatusBadge({ user }: { user: AdminUser }) {
@@ -92,12 +95,14 @@ function CreateUserDialog({ allowSystemAdmin, onClose, onCreated }: CreateUserDi
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [roles, setRoles] = useState<Role[]>([]);
+  const [phcId, setPhcId] = useState<string | null>(null);
+  const phc = phcRules(roles);
 
   const mutation = useMutation({
     mutationFn: () =>
       api<{ user: AdminUser; temporaryPassword: string }>('/users', {
         method: 'POST',
-        body: { email, fullName, phone: phone.trim() || null, roles },
+        body: { email, fullName, phone: phone.trim() || null, roles, phcId: phc.show ? phcId : null },
       }),
     onSuccess: (data) => {
       onCreated(data.user.email, data.temporaryPassword);
@@ -127,6 +132,7 @@ function CreateUserDialog({ allowSystemAdmin, onClose, onCreated }: CreateUserDi
           <legend>Roles</legend>
           <RolePicker value={roles} onChange={setRoles} allowSystemAdmin={allowSystemAdmin} />
         </fieldset>
+        {phc.show && <PhcSelect value={phcId} onChange={setPhcId} required={phc.required} />}
         <div className="modal-actions">
           <button type="button" className="secondary" onClick={onClose}>
             Cancel
@@ -153,11 +159,16 @@ function ManageUserDialog({ user, isSelf, allowSystemAdmin, onClose, onChanged, 
   const [fullName, setFullName] = useState(user.fullName);
   const [phone, setPhone] = useState(user.phone ?? '');
   const [roles, setRoles] = useState<Role[]>(user.roles);
+  const [phcId, setPhcId] = useState<string | null>(user.phcId);
   const isProtected = user.roles.includes('system_admin') && !allowSystemAdmin;
+  const phc = phcRules(roles);
 
   const save = useMutation({
     mutationFn: () =>
-      api(`/users/${user.id}`, { method: 'PATCH', body: { fullName, phone: phone.trim() || null, roles } }),
+      api(`/users/${user.id}`, {
+        method: 'PATCH',
+        body: { fullName, phone: phone.trim() || null, roles, phcId: phc.show ? phcId : null },
+      }),
     onSuccess: () => {
       onChanged();
       onClose();
@@ -213,6 +224,7 @@ function ManageUserDialog({ user, isSelf, allowSystemAdmin, onClose, onChanged, 
           <legend>Roles</legend>
           <RolePicker value={roles} onChange={setRoles} allowSystemAdmin={allowSystemAdmin} />
         </fieldset>
+        {phc.show && <PhcSelect value={phcId} onChange={setPhcId} required={phc.required} />}
         <div className="modal-actions">
           <button type="button" className="secondary" onClick={onClose}>
             Cancel
@@ -293,6 +305,7 @@ export function UsersPage() {
       (u) =>
         u.fullName.toLowerCase().includes(term) ||
         u.email.toLowerCase().includes(term) ||
+        (u.phcName ?? '').toLowerCase().includes(term) ||
         u.roles.some((r) => ROLE_LABELS[r].toLowerCase().includes(term)),
     );
   }, [allUsers, search]);
@@ -325,7 +338,7 @@ export function UsersPage() {
             <Search size={16} aria-hidden="true" />
             <input
               type="search"
-              placeholder="Search by name, email or role"
+              placeholder="Search by name, email, role or PHC"
               aria-label="Search users"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -348,6 +361,7 @@ export function UsersPage() {
                 <tr>
                   <th>Person</th>
                   <th>Roles</th>
+                  <th>PHC</th>
                   <th>Status</th>
                   <th>Last sign-in</th>
                   <th className="right">
@@ -358,8 +372,8 @@ export function UsersPage() {
               <tbody>
                 {users.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="empty">
-                      No users match “{search}”. Try a name, email or role.
+                    <td colSpan={6} className="empty">
+                      No users match “{search}”. Try a name, email, role or PHC.
                     </td>
                   </tr>
                 )}
@@ -388,6 +402,7 @@ export function UsersPage() {
                         ))}
                       </ul>
                     </td>
+                    <td className={u.phcName ? undefined : 'muted'}>{u.phcName ?? '—'}</td>
                     <td>
                       <StatusBadge user={u} />
                     </td>

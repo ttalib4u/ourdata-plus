@@ -131,6 +131,28 @@ locationsRouter.get('/', async (req: Request, res: Response) => {
   res.json({ path, children: children.map(toLocation) });
 });
 
+// Active PHCs with their full place, for pickers such as health worker assignment
+locationsRouter.get('/phcs', async (_req: Request, res: Response) => {
+  const { rows } = await pool.query<{
+    id: string;
+    name: string;
+    community: string;
+    ward: string;
+    lga: string;
+    state: string;
+  }>(
+    `SELECT p.id, p.name, c.name AS community, w.name AS ward, l.name AS lga, s.name AS state
+       FROM core.locations p
+       JOIN core.locations c ON c.id = p.parent_id
+       JOIN core.locations w ON w.id = c.parent_id
+       JOIN core.locations l ON l.id = w.parent_id
+       JOIN core.locations s ON s.id = l.parent_id
+      WHERE p.level = 'phc' AND p.is_active
+      ORDER BY s.name, l.name, p.name`,
+  );
+  res.json({ phcs: rows });
+});
+
 locationsRouter.post('/', canManage, async (req: Request, res: Response) => {
   const input = createSchema.parse(req.body);
 
