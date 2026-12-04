@@ -466,3 +466,6 @@ input[readonly], textarea[readonly], select:disabled { background: var(--paper);
   .side-column, .preview-result { position: static; }
 }
 
+.device-text { display: flex; gap: 10px; align-items: flex-start; }
+.device-text svg { margin-top: 2px; color: var(--muted); flex: none; }
+

@@ -9,6 +9,7 @@ import { PhcSelect } from '../components/PhcSelect';
 import { errorMessage } from '../lib/errors';
 import { formatDateTime, initialsOf } from '../lib/format';
 import { ROLES, ROLE_LABELS, type Role } from '../lib/roles';
+import { DevicesSection } from '../components/DevicesSection';
 
 type AdminUser = SessionUser;
 
@@ -234,6 +235,8 @@ function ManageUserDialog({ user, isSelf, allowSystemAdmin, onClose, onChanged, 
           </button>
         </div>
       </form>
+
+      {user.roles.includes('health_worker') && <DevicesSection userId={user.id} />}
 
       {!isSelf && (
         <section className="access-zone" aria-label="Account access">
