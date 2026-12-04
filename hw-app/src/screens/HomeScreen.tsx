@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, ChevronRight, Lock, ShieldCheck, UserPlus, Wifi, WifiOff } from 'lucide-react';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
 import { ErrorBox, Field, Logo } from '../components/ui';
@@ -7,11 +7,15 @@ import type { DeviceInfo } from '../lib/db';
 import { useOnline } from '../lib/hooks';
 import { missingForVisits } from '../lib/reference';
 import { useReference } from '../lib/useReference';
+import { deleteVisit, displayName, loadVisits, STEP_LABELS, type Visit } from '../lib/visits';
 
 interface Props {
   device: DeviceInfo;
+  dataKey: CryptoKey;
   onLock: () => void;
   onRevoked: () => void;
+  onStartVisit: () => void;
+  onOpenVisit: (visit: Visit) => void;
 }
 
 function greeting(): string {
@@ -75,13 +79,31 @@ function SignInAgain({ device, onDone }: { device: DeviceInfo; onDone: () => voi
   );
 }
 
-export function HomeScreen({ device, onLock, onRevoked }: Props) {
+export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, onOpenVisit }: Props) {
   const online = useOnline();
   const { reference, sync, update } = useReference(device.deviceId, onRevoked);
+  const [visits, setVisits] = useState<Visit[]>([]);
+
+  const reloadVisits = useCallback(() => {
+    void loadVisits(dataKey).then(setVisits);
+  }, [dataKey]);
+
+  useEffect(() => {
+    reloadVisits();
+  }, [reloadVisits]);
+
   const firstName = device.fullName.split(' ')[0];
   const phcName = reference?.phc.name ?? device.phcName;
   const missing = reference ? missingForVisits(reference) : [];
   const ready = !!reference && missing.length === 0;
+  const unfinished = visits.filter((v) => v.status === 'in_progress');
+  const registered = visits.filter((v) => v.status === 'registered');
+
+  async function discard(visit: Visit) {
+    if (!window.confirm(`Discard the unfinished visit for ${displayName(visit)}? This deletes it from this phone.`)) return;
+    await deleteVisit(visit.localId);
+    reloadVisits();
+  }
 
   return (
     <div className="home">
@@ -108,17 +130,54 @@ export function HomeScreen({ device, onLock, onRevoked }: Props) {
           </span>
         </section>
 
-        <button type="button" className="action-card" disabled>
+        <button type="button" className="action-card" disabled={!ready} onClick={onStartVisit}>
           <span className="action-icon" aria-hidden="true">
             <UserPlus size={24} />
           </span>
           <span className="action-text">
             <strong>Start a visit</strong>
-            <span>Register a person, take consent and screen.</span>
+            <span>{ready ? 'Register a person and take consent.' : 'Available once this phone is ready.'}</span>
           </span>
-          <span className="soon">Coming soon</span>
           <ChevronRight size={20} aria-hidden="true" className="action-arrow" />
         </button>
+
+        {unfinished.length > 0 && (
+          <section className="card">
+            <h2>Unfinished visits</h2>
+            <ul className="visit-list">
+              {unfinished.map((visit) => (
+                <li key={visit.localId}>
+                  <div>
+                    <strong>{displayName(visit)}</strong>
+                    <span>
+                      Started {formatTime(visit.createdAt)}, stopped at {STEP_LABELS[visit.step]}
+                    </span>
+                  </div>
+                  <div className="visit-actions">
+                    <button type="button" className="small" onClick={() => onOpenVisit(visit)}>
+                      Continue
+                    </button>
+                    <button type="button" className="secondary small" onClick={() => void discard(visit)}>
+                      Discard
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {registered.length > 0 && (
+          <section className="card">
+            <div className="card-head">
+              <h2>Registered on this phone</h2>
+              <span className="badge warn">{registered.length} waiting to sync</span>
+            </div>
+            <p className="muted small">
+              Saved encrypted on this phone. They’ll upload to the PHC once syncing is added, then leave the phone.
+            </p>
+          </section>
+        )}
 
         <section className="card">
           <div className="card-head">
@@ -130,9 +189,7 @@ export function HomeScreen({ device, onLock, onRevoked }: Props) {
 
           {reference === null && (
             <p className="muted">
-              {online
-                ? 'Downloading what visits need…'
-                : 'Connect to the internet once to download what visits need.'}
+              {online ? 'Downloading what visits need…' : 'Connect to the internet once to download what visits need.'}
             </p>
           )}
 

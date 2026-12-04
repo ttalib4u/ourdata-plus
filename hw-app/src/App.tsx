@@ -5,12 +5,16 @@ import { logout, type SessionUser } from './lib/api';
 import { eraseAll, getDevice, getLock, type DeviceInfo } from './lib/db';
 import { useAutoLock } from './lib/hooks';
 import { isRevoked } from './lib/revocation';
+import type { Visit } from './lib/visits';
 import { HomeScreen } from './screens/HomeScreen';
 import { MessageScreen } from './screens/MessageScreen';
 import { PinScreen } from './screens/PinScreen';
 import { RecoveryScreen } from './screens/RecoveryScreen';
 import { SetupScreen } from './screens/SetupScreen';
 import { SignInScreen } from './screens/SignInScreen';
+import { VisitFlow } from './screens/VisitFlow';
+
+type View = { name: 'home' } | { name: 'visit'; visit?: Visit; key: string };
 
 type Stage =
   | { name: 'loading' }
@@ -19,7 +23,7 @@ type Stage =
   | { name: 'setup'; user: SessionUser }
   | { name: 'locked'; device: DeviceInfo }
   | { name: 'recovery'; device: DeviceInfo; reason: 'lockedOut' | 'forgot' }
-  | { name: 'unlocked'; device: DeviceInfo; dataKey: CryptoKey }
+  | { name: 'unlocked'; device: DeviceInfo; dataKey: CryptoKey; view: View }
   | { name: 'message'; title: string; body: string };
 
 export default function App() {
@@ -71,6 +75,17 @@ export default function App() {
 
   useAutoLock(stage.name === 'unlocked', lock);
 
+  const showView = useCallback((view: View) => {
+    setStage((current) => (current.name === 'unlocked' ? { ...current, view } : current));
+  }, []);
+
+  const unlocked = (device: DeviceInfo, dataKey: CryptoKey): Stage => ({
+    name: 'unlocked',
+    device,
+    dataKey,
+    view: { name: 'home' },
+  });
+
   const continueAfterSignIn = useCallback((user: SessionUser) => {
     if (!user.roles.includes('health_worker')) {
       void logout();
@@ -112,18 +127,13 @@ export default function App() {
       );
 
     case 'setup':
-      return (
-        <SetupScreen
-          user={stage.user}
-          onDone={(device, dataKey) => setStage({ name: 'unlocked', device, dataKey })}
-        />
-      );
+      return <SetupScreen user={stage.user} onDone={(device, dataKey) => setStage(unlocked(device, dataKey))} />;
 
     case 'locked':
       return (
         <PinScreen
           device={stage.device}
-          onUnlocked={(dataKey) => setStage({ name: 'unlocked', device: stage.device, dataKey })}
+          onUnlocked={(dataKey) => setStage(unlocked(stage.device, dataKey))}
           onLockedOut={() => setStage({ name: 'recovery', device: stage.device, reason: 'lockedOut' })}
           onForgot={() => setStage({ name: 'recovery', device: stage.device, reason: 'forgot' })}
         />
@@ -134,14 +144,34 @@ export default function App() {
         <RecoveryScreen
           device={stage.device}
           reason={stage.reason}
-          onRecovered={(dataKey) => setStage({ name: 'unlocked', device: stage.device, dataKey })}
+          onRecovered={(dataKey) => setStage(unlocked(stage.device, dataKey))}
           onRevoked={() => void handleRevoked()}
           onBack={() => setStage({ name: 'locked', device: stage.device })}
         />
       );
 
     case 'unlocked':
-      return <HomeScreen device={stage.device} onLock={lock} onRevoked={() => void handleRevoked()} />;
+      if (stage.view.name === 'visit') {
+        return (
+          <VisitFlow
+            key={stage.view.key}
+            device={stage.device}
+            dataKey={stage.dataKey}
+            existing={stage.view.visit}
+            onClose={() => showView({ name: 'home' })}
+          />
+        );
+      }
+      return (
+        <HomeScreen
+          device={stage.device}
+          dataKey={stage.dataKey}
+          onLock={lock}
+          onRevoked={() => void handleRevoked()}
+          onStartVisit={() => showView({ name: 'visit', key: crypto.randomUUID() })}
+          onOpenVisit={(visit) => showView({ name: 'visit', visit, key: visit.localId })}
+        />
+      );
 
     case 'message':
       return (

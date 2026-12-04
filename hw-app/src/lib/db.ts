@@ -90,3 +90,16 @@ export async function getMeta<T>(key: string): Promise<T | undefined> {
 export async function setMeta(key: string, value: unknown): Promise<void> {
   await (await db()).put('meta', value, key);
 }
+
+/** Encrypted records, one per visit, keyed by the visit's local ID. */
+export async function putRecord(id: string, value: unknown): Promise<void> {
+  await (await db()).put('records', value, id);
+}
+
+export async function getAllRecords(): Promise<unknown[]> {
+  return (await db()).getAll('records');
+}
+
+export async function deleteRecord(id: string): Promise<void> {
+  await (await db()).delete('records', id);
+}
