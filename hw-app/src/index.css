@@ -51,6 +51,7 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100dvh; background: var(--paper); }
+html, body { overscroll-behavior-y: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 h1 { font-size: 1.7rem; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; margin: 0; }
 h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 12px; }
@@ -283,3 +284,30 @@ button.secondary { background: var(--surface); color: var(--ink); border-color: 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.card-head h2 { margin: 0; }
+.badge { padding: 4px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
+.badge.good { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.badge.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.check-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 12px; }
+.check-list li { display: flex; gap: 10px; align-items: flex-start; }
+.check-list li svg { flex: none; margin-top: 2px; }
+.check-list li.ok svg { color: var(--good); }
+.check-list li.missing svg { color: var(--warn); }
+.check-list li span { display: grid; gap: 2px; color: var(--muted); font-size: 0.92rem; }
+.check-list li strong { color: var(--ink); font-size: 1rem; }
+.small { font-size: 0.85rem; }
+.card .muted.small { margin: 0 0 12px; }
+.inline-panel { margin: 4px 0 8px; padding: 16px; border-radius: 16px; background: var(--paper); }
+.facts a { color: var(--indigo); }
+
+.alert.success {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: color-mix(in srgb, var(--good) 14%, transparent);
+  color: var(--good);
+  font-weight: 600;
+}
+.alert.success svg { flex: none; }

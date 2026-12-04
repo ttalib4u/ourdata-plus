@@ -81,3 +81,12 @@ export async function eraseAll(): Promise<void> {
   }
   await deleteDB(DB_NAME);
 }
+
+/** Plain values that are not personal data, such as downloaded reference data. */
+export async function getMeta<T>(key: string): Promise<T | undefined> {
+  return (await (await db()).get('meta', key)) as T | undefined;
+}
+
+export async function setMeta(key: string, value: unknown): Promise<void> {
+  await (await db()).put('meta', value, key);
+}

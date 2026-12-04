@@ -141,7 +141,7 @@ export default function App() {
       );
 
     case 'unlocked':
-      return <HomeScreen device={stage.device} onLock={lock} />;
+      return <HomeScreen device={stage.device} onLock={lock} onRevoked={() => void handleRevoked()} />;
 
     case 'message':
       return (

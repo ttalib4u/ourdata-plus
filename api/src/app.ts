@@ -9,6 +9,7 @@ import { locationsRouter } from './modules/locations/routes.js';
 import { toolsRouter } from './modules/screening-tools/routes.js';
 import { devicesRouter } from './modules/devices/routes.js';
 import { consentRouter } from './modules/consent/routes.js';
+import { syncRouter } from './modules/sync/routes.js';
 
 export function createApp() {
   const app = express();
@@ -40,6 +41,7 @@ export function createApp() {
   api.use('/screening-tools', toolsRouter);
   api.use('/devices', devicesRouter);
   api.use('/consent', consentRouter);
+  api.use('/sync', syncRouter);
 
   app.use('/api', api);
 
