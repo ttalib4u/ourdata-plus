@@ -489,3 +489,22 @@ button.small { min-height: 44px; padding: 8px 14px; font-size: 0.95rem; }
 .result-score strong { font-size: 2rem; color: var(--ink); font-variant-numeric: tabular-nums; }
 .result-card p:last-child { margin: 0; font-weight: 600; }
 
+.done-line { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; font-weight: 600; color: var(--good); }
+.next-heading { margin: 22px 0 6px; font-size: 1.2rem; }
+.result-band { margin: 0; font-weight: 600; }
+.result-risk { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; font-weight: 600; color: var(--warn); }
+.result-risk.urgent { color: var(--danger); }
+.result-card p.result-risk:last-child { margin-top: 8px; }
+.language-notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 0.92rem;
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--ink);
+}
+.language-notice svg { flex: none; margin-top: 2px; color: var(--warn); }
+

@@ -71,7 +71,7 @@ export interface ToolResult {
 export interface ScreeningState {
   tools: ScreeningTool[];
   results: ToolResult[];
-  current: { index: number; answers: Answers; acknowledged: string[] } | null;
+  current: { index: number; answers: Answers; acknowledged: string[]; started?: boolean } | null;
 }
 
 export interface ReferralReason {
