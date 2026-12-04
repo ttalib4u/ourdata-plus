@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { ErrorBox, PinField, Screen } from '../components/ui';
+import { useState } from 'react';
+import { PinPad } from '../components/PinPad';
+import { Busy, ErrorBox, Screen } from '../components/ui';
 import { pinWrappingKey, unwrapDataKey } from '../lib/crypto';
 import { getKeys, getLock, saveLock, type DeviceInfo } from '../lib/db';
 import { MAX_PIN_ATTEMPTS } from '../lib/pin';
@@ -15,16 +16,15 @@ export function PinScreen({ device, onUnlocked, onLockedOut, onForgot }: Props) 
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [shakeKey, setShakeKey] = useState(0);
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pin.length !== 6) return setError('Enter your 6-digit PIN.');
-    setError(null);
+  async function verify(candidate: string) {
     setBusy(true);
+    setError(null);
     try {
       const keys = await getKeys();
       if (!keys) throw new Error('Keys missing');
-      const pinKey = await pinWrappingKey(pin, keys.salt, keys.iterations);
+      const pinKey = await pinWrappingKey(candidate, keys.salt, keys.iterations);
       const dataKey = await unwrapDataKey(keys.wrappedByPin, pinKey, false);
       await saveLock({ failedAttempts: 0, lockedOut: false });
       onUnlocked(dataKey);
@@ -34,6 +34,7 @@ export function PinScreen({ device, onUnlocked, onLockedOut, onForgot }: Props) 
       const lockedOut = failed >= MAX_PIN_ATTEMPTS;
       await saveLock({ failedAttempts: failed, lockedOut });
       setPin('');
+      setShakeKey((k) => k + 1);
       if (lockedOut) {
         onLockedOut();
       } else {
@@ -46,17 +47,20 @@ export function PinScreen({ device, onUnlocked, onLockedOut, onForgot }: Props) 
   }
 
   return (
-    <Screen
-      title={`Welcome back, ${device.fullName.split(' ')[0]}`}
-      intro={<>{device.phcName}. Enter your PIN to open OurData+.</>}
-    >
-      <form onSubmit={submit}>
-        <ErrorBox message={error} />
-        <PinField label="PIN" value={pin} onChange={setPin} autoFocus />
-        <button type="submit" className="block" disabled={busy}>
-          {busy ? 'Unlocking…' : 'Unlock'}
-        </button>
-      </form>
+    <Screen title={`Welcome back, ${device.fullName.split(' ')[0]}`} intro={device.phcName}>
+      <p className="pad-label">Enter your PIN</p>
+      <ErrorBox message={error} />
+      <PinPad
+        value={pin}
+        onChange={(v) => {
+          setPin(v);
+          if (error && v.length > 0) setError(null);
+        }}
+        onComplete={(v) => void verify(v)}
+        disabled={busy}
+        shakeKey={shakeKey}
+      />
+      {busy && <Busy text="Unlocking…" />}
       <button type="button" className="text-button" onClick={onForgot}>
         Forgot your PIN?
       </button>

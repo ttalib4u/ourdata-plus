@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { ErrorBox, Field, PinField, Screen } from '../components/ui';
+import { NewPinFlow } from '../components/NewPinFlow';
+import { Busy, ErrorBox, Field, Screen } from '../components/ui';
 import { api, messageFrom, type SessionUser } from '../lib/api';
 import {
   generateDataKey,
@@ -10,34 +11,40 @@ import {
   wrapDataKey,
 } from '../lib/crypto';
 import { saveSetup, type DeviceInfo } from '../lib/db';
-import { pinProblem } from '../lib/pin';
 
 interface Props {
   user: SessionUser;
   onDone: (device: DeviceInfo, dataKey: CryptoKey) => void;
 }
 
+type Step = 'name' | 'pin' | 'working';
+
 export function SetupScreen({ user, onDone }: Props) {
   const firstName = user.fullName.split(' ')[0];
+  const [step, setStep] = useState<Step>('name');
   const [label, setLabel] = useState(`${firstName}'s phone`);
-  const [pin, setPin] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<string | null>(null);
+  const [progress, setProgress] = useState('Registering this phone…');
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  function submitName(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (label.trim().length < 2) return setError('Give this phone a name of at least 2 characters.');
     setError(null);
-    const problem = pinProblem(pin);
-    if (problem) return setError(problem);
-    if (pin !== confirm) return setError('The two PINs do not match.');
-    if (!navigator.onLine) return setError('Connect to the internet to finish setting up this phone.');
+    setStep('pin');
+  }
 
+  async function finish(pin: string) {
+    if (!navigator.onLine) {
+      setError('Connect to the internet to finish setting up this phone.');
+      setStep('name');
+      return;
+    }
+    setStep('working');
     try {
       setProgress('Registering this phone…');
       const registration = await api<{ deviceId: string; recoverySecret: string }>('/devices/register', {
         method: 'POST',
-        body: { label, userAgent: navigator.userAgent.slice(0, 300) },
+        body: { label: label.trim(), userAgent: navigator.userAgent.slice(0, 300) },
       });
 
       setProgress('Securing this phone…');
@@ -57,7 +64,7 @@ export function SetupScreen({ user, onDone }: Props) {
         email: user.email,
         phcId: user.phcId ?? '',
         phcName: user.phcName ?? '',
-        label,
+        label: label.trim(),
         registeredAt: new Date().toISOString(),
       };
       await saveSetup(device, { salt, iterations: PBKDF2_ITERATIONS, wrappedByPin, wrappedByRecovery });
@@ -65,33 +72,58 @@ export function SetupScreen({ user, onDone }: Props) {
       try {
         await navigator.storage?.persist?.();
       } catch {
-        // Not critical: the app still works, Chrome may just clear data under heavy storage pressure.
+        // Not critical.
       }
       onDone(device, dataKey);
     } catch (err) {
       setError(messageFrom(err));
-      setProgress(null);
+      setStep('name');
     }
+  }
+
+  if (step === 'pin') {
+    return (
+      <NewPinFlow
+        chooseTitle="Choose your PIN"
+        intro="You’ll use these 6 digits to open the app every day. Don’t share them."
+        stepLabels={['Step 2 of 3', 'Step 3 of 3']}
+        onPin={(pin) => void finish(pin)}
+        onBack={() => setStep('name')}
+      />
+    );
+  }
+
+  if (step === 'working') {
+    return (
+      <Screen title="Securing this phone" intro="This takes a few seconds. Keep the app open.">
+        <Busy text={progress} />
+      </Screen>
+    );
   }
 
   return (
     <Screen
       title="Set up this phone"
+      step="Step 1 of 3"
       intro={
         <>
-          Signed in as <strong>{user.fullName}</strong> at <strong>{user.phcName}</strong>. Choose a 6-digit PIN you’ll
-          use to open the app every day.
+          Signed in as <strong>{user.fullName}</strong> at <strong>{user.phcName}</strong>.
         </>
       }
     >
-      <form onSubmit={submit}>
+      <form onSubmit={submitName}>
         <ErrorBox message={error} />
-        <Field label="Name for this phone" value={label} onChange={(e) => setLabel(e.target.value)} required minLength={2} maxLength={80} />
-        <PinField label="Choose a PIN" value={pin} onChange={setPin} />
-        <PinField label="Enter the PIN again" value={confirm} onChange={setConfirm} />
-        <p className="hint">Don’t share your PIN. If you forget it, you can set a new one with your password.</p>
-        <button type="submit" className="block" disabled={!!progress}>
-          {progress ?? 'Set up this phone'}
+        <Field
+          label="Name for this phone"
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          hint="Helps your administrator recognise it if it’s ever lost."
+          required
+          minLength={2}
+          maxLength={80}
+        />
+        <button type="submit" className="block">
+          Continue
         </button>
       </form>
     </Screen>

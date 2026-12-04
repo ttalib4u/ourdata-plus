@@ -1,32 +1,32 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
-export function Brand() {
-  return (
-    <span className="brand" aria-label="OurData+">
-      <span aria-hidden="true">OurData</span>
-      <span className="brand-plus" aria-hidden="true">
-        +
-      </span>
-    </span>
-  );
+interface LogoProps {
+  size?: number;
+}
+
+export function Logo({ size = 40 }: LogoProps) {
+  return <img src="/icon.svg" width={size} height={size} alt="OurData+" className="logo" />;
 }
 
 interface ScreenProps {
   title: string;
   intro?: ReactNode;
+  step?: string;
   children: ReactNode;
 }
 
-export function Screen({ title, intro, children }: ScreenProps) {
+/** Sign-in style screen: woven indigo header with the logo, white sheet below for the form. */
+export function Screen({ title, intro, step, children }: ScreenProps) {
   return (
-    <div className="screen">
-      <header className="screen-brand">
-        <Brand />
-      </header>
-      <main className="screen-body">
+    <div className="auth weave">
+      <header className="auth-hero">
+        <Logo size={52} />
+        {step && <p className="step">{step}</p>}
         <h1>{title}</h1>
-        {intro && <p className="intro">{intro}</p>}
-        {children}
+        {intro && <p className="hero-intro">{intro}</p>}
+      </header>
+      <main className="auth-sheet">
+        <div className="sheet-inner">{children}</div>
       </main>
     </div>
   );
@@ -39,38 +39,16 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export function Field({ label, hint, ...inputProps }: FieldProps) {
   const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} {...inputProps} />
-      {hint && <p className="hint">{hint}</p>}
-    </div>
-  );
-}
-
-interface PinFieldProps {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  autoFocus?: boolean;
-}
-
-export function PinField({ label, value, onChange, autoFocus }: PinFieldProps) {
-  const id = useId();
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        className="pin-input"
-        type="password"
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={6}
-        autoFocus={autoFocus}
-        value={value}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))}
-      />
+      <input id={id} aria-describedby={hintId} {...inputProps} />
+      {hint && (
+        <p id={hintId} className="hint">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -80,6 +58,15 @@ export function ErrorBox({ message }: { message: string | null }) {
   return (
     <div className="alert error" role="alert">
       {message}
+    </div>
+  );
+}
+
+export function Busy({ text }: { text: string }) {
+  return (
+    <div className="busy" role="status">
+      <span className="spinner" aria-hidden="true" />
+      {text}
     </div>
   );
 }

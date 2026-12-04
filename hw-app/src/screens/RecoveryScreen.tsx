@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
-import { ErrorBox, Field, PinField, Screen } from '../components/ui';
+import { NewPinFlow } from '../components/NewPinFlow';
+import { Busy, ErrorBox, Field, Screen } from '../components/ui';
 import { api, ApiError, login, messageFrom } from '../lib/api';
 import {
   PBKDF2_ITERATIONS,
@@ -11,7 +12,6 @@ import {
   wrapDataKey,
 } from '../lib/crypto';
 import { getKeys, saveKeys, saveLock, type DeviceInfo } from '../lib/db';
-import { pinProblem } from '../lib/pin';
 
 interface Props {
   device: DeviceInfo;
@@ -21,14 +21,12 @@ interface Props {
   onBack: () => void;
 }
 
-type Step = 'password' | 'changePassword' | 'newPin';
+type Step = 'password' | 'changePassword' | 'pin' | 'working';
 
 export function RecoveryScreen({ device, reason, onRecovered, onRevoked, onBack }: Props) {
   const [step, setStep] = useState<Step>('password');
   const [password, setPassword] = useState('');
   const [secret, setSecret] = useState<string | null>(null);
-  const [pin, setPin] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -38,10 +36,13 @@ export function RecoveryScreen({ device, reason, onRecovered, onRevoked, onBack 
         method: 'POST',
       });
       setSecret(recoverySecret);
-      setStep('newPin');
+      setStep('pin');
     } catch (err) {
       if (err instanceof ApiError && err.status === 410) onRevoked();
-      else setError(messageFrom(err));
+      else {
+        setError(messageFrom(err));
+        setStep('password');
+      }
     }
   }
 
@@ -62,14 +63,13 @@ export function RecoveryScreen({ device, reason, onRecovered, onRevoked, onBack 
     }
   }
 
-  async function submitPin(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    const problem = pinProblem(pin);
-    if (problem) return setError(problem);
-    if (pin !== confirm) return setError('The two PINs do not match.');
-    if (!secret) return setError('Something went wrong. Start again.');
-    setBusy(true);
+  async function saveNewPin(pin: string) {
+    if (!secret) {
+      setError('Something went wrong. Start again.');
+      setStep('password');
+      return;
+    }
+    setStep('working');
     try {
       const keys = await getKeys();
       if (!keys) throw new Error('Keys missing');
@@ -82,9 +82,26 @@ export function RecoveryScreen({ device, reason, onRecovered, onRevoked, onBack 
       onRecovered(dataKey);
     } catch {
       setError('Could not unlock this phone’s data. Contact your administrator.');
-    } finally {
-      setBusy(false);
+      setStep('password');
     }
+  }
+
+  if (step === 'pin') {
+    return (
+      <NewPinFlow
+        chooseTitle="Choose a new PIN"
+        intro="Records saved on this phone are kept."
+        onPin={(pin) => void saveNewPin(pin)}
+      />
+    );
+  }
+
+  if (step === 'working') {
+    return (
+      <Screen title="Saving your new PIN" intro="This takes a few seconds.">
+        <Busy text="Securing this phone…" />
+      </Screen>
+    );
   }
 
   const intro =
@@ -92,39 +109,33 @@ export function RecoveryScreen({ device, reason, onRecovered, onRevoked, onBack 
       ? 'Too many wrong PINs, so the app is locked. Sign in with your password to set a new PIN. Records saved on this phone are safe.'
       : 'Sign in with your password to set a new PIN. Records saved on this phone are safe.';
 
+  if (step === 'changePassword') {
+    return (
+      <Screen title="Choose a new password" intro="Your administrator reset your password. Choose a new one first.">
+        <ErrorBox message={error} />
+        <ChangePasswordForm onDone={() => void fetchSecret()} />
+      </Screen>
+    );
+  }
+
   return (
-    <Screen title="Set a new PIN" intro={step === 'newPin' ? 'Choose a new 6-digit PIN.' : intro}>
-      {step === 'password' && (
-        <form onSubmit={submitPassword}>
-          <ErrorBox message={error} />
-          <Field label="Email" type="email" value={device.email} readOnly />
-          <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          <button type="submit" className="block" disabled={busy}>
-            {busy ? 'Checking…' : 'Continue'}
-          </button>
-        </form>
-      )}
-
-      {step === 'changePassword' && (
-        <>
-          <p className="hint">Your administrator reset your password. Choose a new one first.</p>
-          <ChangePasswordForm onDone={() => void fetchSecret()} />
-          <ErrorBox message={error} />
-        </>
-      )}
-
-      {step === 'newPin' && (
-        <form onSubmit={submitPin}>
-          <ErrorBox message={error} />
-          <PinField label="New PIN" value={pin} onChange={setPin} autoFocus />
-          <PinField label="Enter the new PIN again" value={confirm} onChange={setConfirm} />
-          <button type="submit" className="block" disabled={busy}>
-            {busy ? 'Saving…' : 'Save PIN and open'}
-          </button>
-        </form>
-      )}
-
-      {reason === 'forgot' && step === 'password' && (
+    <Screen title={reason === 'lockedOut' ? 'App locked' : 'Forgot your PIN?'} intro={intro}>
+      <form onSubmit={submitPassword}>
+        <ErrorBox message={error} />
+        <Field label="Email" type="email" value={device.email} readOnly />
+        <Field
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        <button type="submit" className="block" disabled={busy}>
+          {busy ? 'Checking…' : 'Continue'}
+        </button>
+      </form>
+      {reason === 'forgot' && (
         <button type="button" className="text-button" onClick={onBack}>
           Back to PIN
         </button>
