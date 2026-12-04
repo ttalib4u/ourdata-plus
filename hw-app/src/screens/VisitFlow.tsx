@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Ban, CheckCircle2, ShieldCheck, X } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Ban, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Frame, YesNo } from '../components/flow';
 import { ErrorBox, Field } from '../components/ui';
-import { LANGUAGE_NAMES, textIn, type ConsentContent, type Language } from '../lib/content';
+import { LANGUAGE_NAMES, textIn, type ConsentContent, type Language, type LocalText } from '../lib/content';
 import type { DeviceInfo } from '../lib/db';
 import { getReference, type ReferenceData } from '../lib/reference';
 import {
@@ -14,71 +15,27 @@ import {
   phoneProblem,
   saveVisit,
   type ConsentAnswer,
+  type ConsentMethod,
   type IdType,
   type Visit,
 } from '../lib/visits';
+import { ScreeningFlow } from './ScreeningFlow';
 
-type Step = 'start' | 'underAge' | 'care' | 'declined' | 'details' | 'kadchma' | 'identity' | 'review' | 'done';
+type Step = 'start' | 'underAge' | 'care' | 'declined' | 'details' | 'kadchma' | 'identity' | 'review' | 'screening' | 'done';
 
 const PROGRESS: Partial<Record<Step, number>> = { start: 1, care: 2, details: 3, kadchma: 4, identity: 4, review: 5 };
 const TOTAL = 5;
 
-interface FrameProps {
-  step: Step;
-  title: string;
-  onClose: () => void;
-  children: ReactNode;
-  footer?: ReactNode;
-}
-
-function Frame({ step, title, onClose, children, footer }: FrameProps) {
+function progressOf(step: Step): [number, number] | undefined {
   const position = PROGRESS[step];
-  return (
-    <div className="flow">
-      <header className="flow-bar">
-        <button type="button" className="icon-button" aria-label="Leave this visit" onClick={onClose}>
-          <X size={22} />
-        </button>
-        {position !== undefined ? (
-          <>
-            <div
-              className="flow-progress"
-              role="progressbar"
-              aria-label="Visit progress"
-              aria-valuemin={1}
-              aria-valuemax={TOTAL}
-              aria-valuenow={position}
-            >
-              <span style={{ width: `${(position / TOTAL) * 100}%` }} />
-            </div>
-            <span className="flow-count">
-              {position} of {TOTAL}
-            </span>
-          </>
-        ) : (
-          <span className="flow-spacer" />
-        )}
-      </header>
-      <main className="flow-body">
-        <h1>{title}</h1>
-        {children}
-      </main>
-      {footer && <footer className="flow-footer">{footer}</footer>}
-    </div>
-  );
+  return position === undefined ? undefined : [position, TOTAL];
 }
 
-function YesNo({ onYes, onNo, disabled }: { onYes: () => void; onNo: () => void; disabled: boolean }) {
-  return (
-    <div className="yes-no">
-      <button type="button" className="secondary" disabled={disabled} onClick={onNo}>
-        No
-      </button>
-      <button type="button" disabled={disabled} onClick={onYes}>
-        Yes, I agree
-      </button>
-    </div>
-  );
+function initialStep(existing?: Visit): Step {
+  if (!existing) return 'start';
+  if (existing.status === 'screened') return 'done';
+  if (existing.step === 'done') return 'screening';
+  return existing.step;
 }
 
 interface Props {
@@ -91,11 +48,12 @@ interface Props {
 export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
   const [reference, setReference] = useState<ReferenceData | null | undefined>(undefined);
   const [visit, setVisit] = useState<Visit | null>(existing ?? null);
-  const [step, setStep] = useState<Step>(existing && existing.step !== 'done' ? existing.step : 'start');
+  const [step, setStep] = useState<Step>(initialStep(existing));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [language, setLanguage] = useState<Language>(existing?.language ?? 'en');
+  const [method, setMethod] = useState<ConsentMethod | null>(existing?.consentMethod ?? null);
   const [dob, setDob] = useState(existing?.person.dateOfBirth ?? '');
   const [dobEstimated, setDobEstimated] = useState(existing?.person.dobEstimated ?? false);
   const [firstName, setFirstName] = useState(existing?.person.firstName ?? '');
@@ -114,7 +72,7 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
 
   const consent = reference?.consent ? (reference.consent.content as ConsentContent) : null;
   const consentVersionId = reference?.consent?.id ?? '';
-  const t = (text: Parameters<typeof textIn>[0]) => textIn(text, language);
+  const t = (text: LocalText | undefined) => textIn(text, language);
 
   function answer(value: 'yes' | 'no'): ConsentAnswer {
     return { answer: value, at: new Date().toISOString(), consentVersionId, language };
@@ -134,6 +92,11 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
     }
   }
 
+  async function saveOnly(next: Visit) {
+    await saveVisit(dataKey, next);
+    setVisit(next);
+  }
+
   function leave() {
     const message = visit
       ? 'Leave this visit? It’s saved on this phone, and you can continue it from the home screen.'
@@ -145,9 +108,9 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
     return <div className="loading">Opening the visit…</div>;
   }
 
-  if (!consent) {
+  if (!reference || !consent) {
     return (
-      <Frame step="declined" title="Not ready for visits" onClose={onClose}>
+      <Frame title="Not ready for visits" onClose={onClose}>
         <p className="lead">
           This phone doesn’t have published consent wording yet. Go back and tap “Update now”, or ask your administrator.
         </p>
@@ -167,7 +130,16 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
       setStep(age < 18 ? 'underAge' : 'care');
     };
     return (
-      <Frame step={step} title="New visit" onClose={leave}>
+      <Frame
+        title="New visit"
+        progress={progressOf(step)}
+        onClose={leave}
+        footer={
+          <button type="submit" form="start-form" className="block">
+            Continue
+          </button>
+        }
+      >
         <form id="start-form" onSubmit={submit}>
           {consent.languages.length > 1 && (
             <fieldset className="choice-group">
@@ -195,18 +167,13 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
           </label>
           <p className="hint">OurData+ is only for people aged 18 and over.</p>
         </form>
-        <div className="flow-actions">
-          <button type="submit" form="start-form" className="block">
-            Continue
-          </button>
-        </div>
       </Frame>
     );
   }
 
   if (step === 'underAge') {
     return (
-      <Frame step={step} title="Under 18" onClose={onClose}>
+      <Frame title="Under 18" onClose={onClose}>
         <div className="end-state">
           <Ban size={44} aria-hidden="true" />
           <p className="lead">
@@ -223,30 +190,53 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
   /* 2. Introduction and consent to screening and the care record */
   if (step === 'care') {
     const yes = () => {
-      const created = newVisit({ device, language, dateOfBirth: dob, dobEstimated, careConsent: answer('yes') });
+      if (!method) return;
+      const created = newVisit({
+        device,
+        language,
+        consentMethod: method,
+        dateOfBirth: dob,
+        dobEstimated,
+        careConsent: answer('yes'),
+      });
       void persist(created, 'details');
     };
     return (
-      <Frame step={step} title="Before we start" onClose={leave}>
+      <Frame title="Before we start" progress={progressOf(step)} onClose={leave}>
         <p className="lead">{t(consent.introduction)}</p>
         <article className="consent-card">
           <h2>{t(consent.sections.care.title)}</h2>
           <p>{t(consent.sections.care.body)}</p>
         </article>
+        <fieldset className="choice-group">
+          <legend>How was this explained?</legend>
+          <div className="segmented">
+            {(['read_aloud', 'self_read'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={method === m ? 'segment active' : 'segment'}
+                aria-pressed={method === m}
+                onClick={() => setMethod(m)}
+              >
+                {m === 'read_aloud' ? 'I read it aloud' : 'They read it themselves'}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <ErrorBox message={error} />
-        <YesNo disabled={saving} onYes={yes} onNo={() => setStep('declined')} />
+        <YesNo disabled={saving || !method} onYes={yes} onNo={() => setStep('declined')} />
+        {!method && <p className="hint center-text">Choose how it was explained first.</p>}
       </Frame>
     );
   }
 
   if (step === 'declined') {
     return (
-      <Frame step={step} title="No screening today" onClose={onClose}>
+      <Frame title="No screening today" onClose={onClose}>
         <div className="end-state">
           <ShieldCheck size={44} aria-hidden="true" />
-          <p className="lead">
-            That’s their choice. Nothing has been saved, and their care continues exactly as usual.
-          </p>
+          <p className="lead">That’s their choice. Nothing has been saved, and their care continues exactly as usual.</p>
         </div>
         <button type="button" className="block" onClick={onClose}>
           Back to home
@@ -257,7 +247,7 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
 
   if (!visit) {
     return (
-      <Frame step="declined" title="Something went wrong" onClose={onClose}>
+      <Frame title="Something went wrong" onClose={onClose}>
         <p className="lead">This visit could not be opened. Start a new visit from the home screen.</p>
       </Frame>
     );
@@ -291,8 +281,8 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
     };
     return (
       <Frame
-        step={step}
         title="Personal details"
+        progress={progressOf(step)}
         onClose={leave}
         footer={
           <button type="submit" form="details-form" className="block" disabled={saving}>
@@ -340,7 +330,7 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
   /* 4. KADCHMA insurance consent, and ID only if they agree */
   if (step === 'kadchma') {
     return (
-      <Frame step={step} title="Health insurance" onClose={leave}>
+      <Frame title="Health insurance" progress={progressOf(step)} onClose={leave}>
         <article className="consent-card">
           <h2>{t(consent.sections.kadchma.title)}</h2>
           <p>{t(consent.sections.kadchma.body)}</p>
@@ -377,8 +367,8 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
     };
     return (
       <Frame
-        step={step}
         title="ID for insurance"
+        progress={progressOf(step)}
         onClose={leave}
         footer={
           <button type="submit" form="identity-form" className="block" disabled={saving}>
@@ -415,14 +405,14 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
     );
   }
 
-  /* 5. Review and save */
+  /* 5. Review, then on to screening */
   if (step === 'review') {
     const p = visit.person;
     const kadchma = visit.consents.kadchma?.answer;
     return (
       <Frame
-        step={step}
         title="Check and save"
+        progress={progressOf(step)}
         onClose={leave}
         footer={
           <button
@@ -431,12 +421,12 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
             disabled={saving}
             onClick={() =>
               void persist(
-                { ...visit, status: 'registered', step: 'done', registeredAt: new Date().toISOString() },
-                'done',
+                { ...visit, status: 'registered', step: 'screening', registeredAt: new Date().toISOString() },
+                'screening',
               )
             }
           >
-            {saving ? 'Saving…' : 'Save registration'}
+            {saving ? 'Saving…' : 'Save and start screening'}
           </button>
         }
       >
@@ -474,6 +464,8 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
           <dl className="facts">
             <dt>Screening and care record</dt>
             <dd className="good">Agreed</dd>
+            <dt>Explained by</dt>
+            <dd>{visit.consentMethod === 'self_read' ? 'Read by the person' : 'Read aloud by you'}</dd>
             <dt>Insurance (KADCHMA)</dt>
             <dd className={kadchma === 'yes' ? 'good' : undefined}>{kadchma === 'yes' ? 'Agreed' : 'Declined'}</dd>
             {visit.identity && (
@@ -488,15 +480,32 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
     );
   }
 
+  /* 6. Screening */
+  if (step === 'screening') {
+    return (
+      <ScreeningFlow
+        visit={visit}
+        language={language}
+        reference={reference}
+        save={saveOnly}
+        onClose={leave}
+        onFinished={() => setStep('done')}
+      />
+    );
+  }
+
   /* Done */
   return (
-    <Frame step={step} title="Registered" onClose={onClose}>
+    <Frame title="Visit complete" onClose={onClose}>
       <div className="end-state good">
         <CheckCircle2 size={48} aria-hidden="true" />
         <p className="lead">
-          {visit.person.firstName} is registered. The record is encrypted on this phone. Screening will be added to this
-          step in the next update.
+          {visit.person.firstName}’s visit is complete and saved encrypted on this phone. It will upload to the PHC once
+          syncing is added.
         </p>
+        {visit.referral && (
+          <p className="lead warn-text">Make sure the referral is followed up today.</p>
+        )}
       </div>
       <button type="button" className="block" onClick={onClose}>
         Back to home

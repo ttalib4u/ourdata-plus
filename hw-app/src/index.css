@@ -400,3 +400,92 @@ select {
 .visit-actions button { flex: 1; }
 button.small { min-height: 44px; padding: 8px 14px; font-size: 0.95rem; }
 
+.center-text { text-align: center; margin-top: 10px; }
+.warn-text { color: var(--warn); font-weight: 600; }
+
+/* Choosing questionnaires */
+.tool-choices { display: grid; gap: 10px; }
+.tool-choice {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  cursor: pointer;
+}
+.tool-choice input { width: 24px; height: 24px; min-height: 0; accent-color: var(--indigo); flex: none; }
+.tool-choice > span { display: grid; gap: 2px; }
+.tool-choice > span span { font-size: 0.9rem; color: var(--muted); }
+
+/* Questions */
+.question-intro { margin: 0 0 6px; font-size: 0.95rem; color: var(--muted); }
+.question-text { font-size: 1.3rem; line-height: 1.4; margin: 0 0 20px; }
+.answer-list { display: grid; gap: 10px; }
+.answer {
+  min-height: 60px;
+  padding: 14px 18px;
+  text-align: left;
+  font-size: 1.05rem;
+  font-weight: 550;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+.answer.selected { background: var(--indigo-soft); color: var(--indigo); border-color: var(--indigo); }
+
+/* Urgent risk alert */
+.risk-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: end center;
+  padding: 16px;
+  background: rgba(18, 21, 33, 0.6);
+}
+.risk-panel {
+  width: 100%;
+  max-width: 480px;
+  display: grid;
+  gap: 12px;
+  padding: 24px 20px calc(20px + env(safe-area-inset-bottom));
+  border-radius: 24px;
+  background: var(--surface);
+  border-top: 6px solid var(--danger);
+  animation: sheet-in 200ms ease-out;
+}
+.risk-panel > svg { color: var(--danger); }
+.risk-panel h2 { color: var(--danger); font-size: 1.35rem; margin: 0; }
+.risk-message { margin: 0; font-size: 1.05rem; font-weight: 600; }
+.risk-panel .muted { margin: 0; }
+.call-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+.call-link.big { min-height: 56px; background: var(--danger); color: #ffffff; }
+
+/* Results */
+.referral-card { padding: 16px 18px; margin-bottom: 14px; border-radius: 18px; background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.referral-card.urgent { background: var(--danger-soft); }
+.referral-card h2 { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.referral-card.urgent h2 { color: var(--danger); }
+.referral-card ul { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
+.result-card { padding: 16px 18px; margin-bottom: 12px; border-radius: 18px; background: var(--paper); }
+.result-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.result-head h2 { margin: 0; }
+.result-score { margin: 8px 0 2px; color: var(--muted); }
+.result-score strong { font-size: 2rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.result-card p:last-child { margin: 0; font-weight: 600; }
+

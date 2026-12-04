@@ -96,8 +96,8 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
   const phcName = reference?.phc.name ?? device.phcName;
   const missing = reference ? missingForVisits(reference) : [];
   const ready = !!reference && missing.length === 0;
-  const unfinished = visits.filter((v) => v.status === 'in_progress');
-  const registered = visits.filter((v) => v.status === 'registered');
+  const unfinished = visits.filter((v) => v.status !== 'screened');
+  const registered = visits.filter((v) => v.status === 'screened');
 
   async function discard(visit: Visit) {
     if (!window.confirm(`Discard the unfinished visit for ${displayName(visit)}? This deletes it from this phone.`)) return;
@@ -170,7 +170,7 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
         {registered.length > 0 && (
           <section className="card">
             <div className="card-head">
-              <h2>Registered on this phone</h2>
+              <h2>Completed visits on this phone</h2>
               <span className="badge warn">{registered.length} waiting to sync</span>
             </div>
             <p className="muted small">

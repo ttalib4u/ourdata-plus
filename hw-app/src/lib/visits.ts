@@ -1,6 +1,7 @@
-import type { Language } from './content';
+import type { Language, LocalText } from './content';
 import { decryptJson, encryptJson, type EncryptedPayload } from './crypto';
 import { deleteRecord, getAllRecords, putRecord, type DeviceInfo } from './db';
+import type { Answers, ToolDefinition, TriggeredRisk } from './screening';
 
 export const ID_TYPES = {
   nin: 'National Identification Number (NIN)',
@@ -11,15 +12,18 @@ export const ID_TYPES = {
 } as const;
 export type IdType = keyof typeof ID_TYPES;
 
-export type VisitStep = 'details' | 'kadchma' | 'identity' | 'review' | 'done';
+export type VisitStep = 'details' | 'kadchma' | 'identity' | 'review' | 'screening' | 'done';
 
 export const STEP_LABELS: Record<VisitStep, string> = {
   details: 'personal details',
   kadchma: 'insurance consent',
   identity: 'ID details',
   review: 'review',
+  screening: 'screening',
   done: 'finished',
 };
+
+export type ConsentMethod = 'read_aloud' | 'self_read';
 
 export interface ConsentAnswer {
   answer: 'yes' | 'no';
@@ -40,20 +44,69 @@ export interface Person {
   community: string;
 }
 
+export interface ScreeningTool {
+  versionId: string;
+  toolId: string;
+  code: string;
+  name: string;
+  version: number;
+  definition: ToolDefinition;
+}
+
+export interface ToolResult {
+  versionId: string;
+  toolId: string;
+  code: string;
+  name: string;
+  version: number;
+  answers: Answers;
+  score: number;
+  maxScore: number;
+  band: { id: string; label: LocalText } | null;
+  risks: TriggeredRisk[];
+  complete: boolean;
+  completedAt: string;
+}
+
+export interface ScreeningState {
+  tools: ScreeningTool[];
+  results: ToolResult[];
+  current: { index: number; answers: Answers; acknowledged: string[] } | null;
+}
+
+export interface ReferralReason {
+  toolCode: string;
+  riskId: string;
+  level: 'urgent' | 'high';
+  message: LocalText;
+}
+
+export interface Referral {
+  level: 'urgent' | 'high';
+  reasons: ReferralReason[];
+  createdAt: string;
+  updatedAt: string;
+  status: 'open';
+}
+
 export interface Visit {
   localId: string;
   createdAt: string;
   updatedAt: string;
   registeredAt?: string;
-  status: 'in_progress' | 'registered';
+  screenedAt?: string;
+  status: 'in_progress' | 'registered' | 'screened';
   step: VisitStep;
   language: Language;
+  consentMethod: ConsentMethod;
   phcId: string;
   workerId: string;
   deviceId: string;
   person: Person;
   consents: { care: ConsentAnswer; kadchma?: ConsentAnswer };
   identity?: { type: IdType; number: string };
+  screening?: ScreeningState;
+  referral?: Referral;
 }
 
 export function ageOn(dateOfBirth: string, today = new Date()): number {
@@ -92,6 +145,7 @@ export function displayName(visit: Visit): string {
 export function newVisit(args: {
   device: DeviceInfo;
   language: Language;
+  consentMethod: ConsentMethod;
   dateOfBirth: string;
   dobEstimated: boolean;
   careConsent: ConsentAnswer;
@@ -104,6 +158,7 @@ export function newVisit(args: {
     status: 'in_progress',
     step: 'details',
     language: args.language,
+    consentMethod: args.consentMethod,
     phcId: args.device.phcId,
     workerId: args.device.userId,
     deviceId: args.device.deviceId,
@@ -119,6 +174,26 @@ export function newVisit(args: {
       community: '',
     },
     consents: { care: args.careConsent },
+  };
+}
+
+/** Adds reasons to the visit's referral, creating it if needed. A referral only ever grows. */
+export function addReferralReasons(visit: Visit, reasons: ReferralReason[]): Visit {
+  const existing = visit.referral?.reasons ?? [];
+  const fresh = reasons.filter((r) => !existing.some((e) => e.toolCode === r.toolCode && e.riskId === r.riskId));
+  if (fresh.length === 0) return visit;
+
+  const now = new Date().toISOString();
+  const all = [...existing, ...fresh];
+  return {
+    ...visit,
+    referral: {
+      level: all.some((r) => r.level === 'urgent') ? 'urgent' : 'high',
+      reasons: all,
+      createdAt: visit.referral?.createdAt ?? now,
+      updatedAt: now,
+      status: 'open',
+    },
   };
 }
 
