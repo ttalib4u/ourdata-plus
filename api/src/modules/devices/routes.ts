@@ -81,6 +81,16 @@ devicesRouter.post('/register', requireAuth(), requireRole('health_worker'), asy
   res.status(201).json({ deviceId, recoverySecret });
 });
 
+// Public: lets a phone learn it was revoked even when its session has expired.
+// Unknown devices count as revoked, so a deleted device also erases itself.
+devicesRouter.get('/:id/revocation', async (req: Request, res: Response) => {
+  const id = idSchema.parse(req.params.id);
+  const { rows } = await pool.query<{ revoked_at: Date | null }>('SELECT revoked_at FROM core.devices WHERE id = $1', [
+    id,
+  ]);
+  res.json({ revoked: !rows[0] || !!rows[0].revoked_at });
+});
+
 // The app checks this whenever it is online; a revoked phone erases its data
 devicesRouter.get('/:id/status', requireAuth({ allowPasswordChange: true }), async (req: Request, res: Response) => {
   const device = await loadOwnDevice(req);

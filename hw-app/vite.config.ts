@@ -2,6 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const apiProxy = {
+  '/api': { target: 'http://localhost:4000', changeOrigin: true },
+};
+
 export default defineConfig({
   plugins: [
     react(),
@@ -23,11 +27,12 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,mp3}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,mp3,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],
-  server: { port: 5174 },
-  preview: { port: 4174, allowedHosts: true },
+  server: { port: 5174, proxy: apiProxy },
+  preview: { port: 4174, allowedHosts: true, proxy: apiProxy },
 });
