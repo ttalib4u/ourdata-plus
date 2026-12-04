@@ -9,6 +9,8 @@ import { LoginPage } from './pages/LoginPage';
 import { ToolsPage } from './pages/ToolsPage';
 import { ToolVersionPage } from './pages/ToolVersionPage';
 import { UsersPage } from './pages/UsersPage';
+import { ConsentPage } from './pages/ConsentPage';
+import { ConsentVersionPage } from './pages/ConsentVersionPage';
 
 export default function App() {
   return (
@@ -67,6 +69,22 @@ export default function App() {
           element={
             <RequireAuth roles={TOOL_ROLES}>
               <ToolVersionPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="consent"
+          element={
+            <RequireAuth roles={TOOL_ROLES}>
+              <ConsentPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="consent/:id"
+          element={
+            <RequireAuth roles={TOOL_ROLES}>
+              <ConsentVersionPage />
             </RequireAuth>
           }
         />

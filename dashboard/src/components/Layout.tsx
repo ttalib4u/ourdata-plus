@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { ClipboardList, Home, KeyRound, LogOut, MapPin, Menu, Users, X } from 'lucide-react';
+import { ClipboardList, FileText, Home, KeyRound, LogOut, MapPin, Menu, Users, X } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { initialsOf } from '../lib/format';
 import { ROLE_LABELS, TOOL_ROLES, USER_ADMIN_ROLES } from '../lib/roles';
@@ -47,6 +47,12 @@ export function Layout() {
             <NavLink to="/tools" onClick={close}>
               <ClipboardList size={18} aria-hidden="true" />
               Screening tools
+            </NavLink>
+          )}
+          {canSeeTools && (
+            <NavLink to="/consent" onClick={close}>
+              <FileText size={18} aria-hidden="true" />
+              Consent wording
             </NavLink>
           )}
           {isUserAdmin && (

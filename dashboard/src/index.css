@@ -469,3 +469,8 @@ input[readonly], textarea[readonly], select:disabled { background: var(--paper);
 .device-text { display: flex; gap: 10px; align-items: flex-start; }
 .device-text svg { margin-top: 2px; color: var(--muted); flex: none; }
 
+.history-panel { margin-top: 20px; }
+.consent-sections { margin: 0 0 16px; padding-left: 22px; display: grid; gap: 18px; }
+.consent-sections h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.consent-sections p { margin: 0 0 10px; }
+
