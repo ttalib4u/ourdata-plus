@@ -195,7 +195,7 @@ export function ScreeningFlow({ visit, language, reference, save, onClose, onFin
   } else if (!screening.current) {
     /* All results together */
     const finish = async () => {
-      if (await commit({ ...visit, status: 'screened', step: 'done', screenedAt: new Date().toISOString() })) onFinished();
+      if (await commit({ ...visit, step: 'sharing', screenedAt: new Date().toISOString() })) onFinished();
     };
 
     body = (
@@ -204,7 +204,7 @@ export function ScreeningFlow({ visit, language, reference, save, onClose, onFin
         onClose={onClose}
         footer={
           <button type="button" className="block" disabled={busy} onClick={() => void finish()}>
-            Finish visit
+            Continue to sharing choices
           </button>
         }
       >

@@ -20,8 +20,20 @@ import {
   type Visit,
 } from '../lib/visits';
 import { ScreeningFlow } from './ScreeningFlow';
+import { SharingFlow } from './SharingFlow';
 
-type Step = 'start' | 'underAge' | 'care' | 'declined' | 'details' | 'kadchma' | 'identity' | 'review' | 'screening' | 'done';
+type Step =
+  | 'start'
+  | 'underAge'
+  | 'care'
+  | 'declined'
+  | 'details'
+  | 'kadchma'
+  | 'identity'
+  | 'review'
+  | 'screening'
+  | 'sharing'
+  | 'done';
 
 const PROGRESS: Partial<Record<Step, number>> = { start: 1, care: 2, details: 3, kadchma: 4, identity: 4, review: 5 };
 const TOTAL = 5;
@@ -489,6 +501,21 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
         reference={reference}
         save={saveOnly}
         onClose={leave}
+        onFinished={() => setStep('sharing')}
+      />
+    );
+  }
+
+  /* 7. Sharing choices */
+  if (step === 'sharing') {
+    return (
+      <SharingFlow
+        visit={visit}
+        language={language}
+        consent={consent}
+        consentVersionId={consentVersionId}
+        save={saveOnly}
+        onClose={leave}
         onFinished={() => setStep('done')}
       />
     );
@@ -500,13 +527,23 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
       <div className="end-state good">
         <CheckCircle2 size={48} aria-hidden="true" />
         <p className="lead">
-          {visit.person.firstName}’s visit is complete and saved encrypted on this phone. It will upload to the PHC once
-          syncing is added.
+          {visit.person.firstName}’s visit is complete and saved encrypted on this phone. It will upload to the PHC when
+          this phone syncs.
         </p>
-        {visit.referral && (
-          <p className="lead warn-text">Make sure the referral is followed up today.</p>
-        )}
       </div>
+      {visit.receiptCode && (
+        <section className="receipt">
+          <span className="receipt-label">Their receipt code</span>
+          <strong className="receipt-code">{visit.receiptCode}</strong>
+          <p>
+            {visit.receiptSms === 'queued'
+              ? `An SMS with this code and their choices goes to ${visit.person.phone} when this phone syncs.`
+              : 'No phone number was given. Write this code down for them if they would like it.'}{' '}
+            They can use it to check or change their choices later.
+          </p>
+        </section>
+      )}
+      {visit.referral && <p className="lead warn-text">Make sure the referral is followed up today.</p>}
       <button type="button" className="block" onClick={onClose}>
         Back to home
       </button>

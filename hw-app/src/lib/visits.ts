@@ -12,7 +12,7 @@ export const ID_TYPES = {
 } as const;
 export type IdType = keyof typeof ID_TYPES;
 
-export type VisitStep = 'details' | 'kadchma' | 'identity' | 'review' | 'screening' | 'done';
+export type VisitStep = 'details' | 'kadchma' | 'identity' | 'review' | 'screening' | 'sharing' | 'done';
 
 export const STEP_LABELS: Record<VisitStep, string> = {
   details: 'personal details',
@@ -20,10 +20,14 @@ export const STEP_LABELS: Record<VisitStep, string> = {
   identity: 'ID details',
   review: 'review',
   screening: 'screening',
+  sharing: 'sharing choices',
   done: 'finished',
 };
 
 export type ConsentMethod = 'read_aloud' | 'self_read';
+
+export const SHARING_PURPOSES = ['planning', 'research', 'ai'] as const;
+export type SharingPurpose = (typeof SHARING_PURPOSES)[number];
 
 export interface ConsentAnswer {
   answer: 'yes' | 'no';
@@ -89,12 +93,21 @@ export interface Referral {
   status: 'open';
 }
 
+export interface Consents {
+  care: ConsentAnswer;
+  kadchma?: ConsentAnswer;
+  planning?: ConsentAnswer;
+  research?: ConsentAnswer;
+  ai?: ConsentAnswer;
+}
+
 export interface Visit {
   localId: string;
   createdAt: string;
   updatedAt: string;
   registeredAt?: string;
   screenedAt?: string;
+  completedAt?: string;
   status: 'in_progress' | 'registered' | 'screened';
   step: VisitStep;
   language: Language;
@@ -103,10 +116,12 @@ export interface Visit {
   workerId: string;
   deviceId: string;
   person: Person;
-  consents: { care: ConsentAnswer; kadchma?: ConsentAnswer };
+  consents: Consents;
   identity?: { type: IdType; number: string };
   screening?: ScreeningState;
   referral?: Referral;
+  receiptCode?: string;
+  receiptSms?: 'queued' | 'none';
 }
 
 export function ageOn(dateOfBirth: string, today = new Date()): number {
@@ -140,6 +155,16 @@ export function maskId(value: string): string {
 export function displayName(visit: Visit): string {
   const name = [visit.person.firstName, visit.person.lastName].filter(Boolean).join(' ');
   return name || 'Name not entered yet';
+}
+
+// No 0/O, 1/I/L, so a code can be read aloud or copied without mistakes.
+const RECEIPT_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+export function generateReceiptCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  let code = '';
+  for (const b of bytes) code += RECEIPT_ALPHABET[b % RECEIPT_ALPHABET.length];
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
 export function newVisit(args: {
