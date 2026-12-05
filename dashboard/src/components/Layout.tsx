@@ -1,9 +1,24 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Activity, ClipboardList, FileText, Home, KeyRound, LogOut, MapPin, Menu, Users, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Activity,
+  ClipboardList,
+  FileText,
+  Home,
+  KeyRound,
+  LifeBuoy,
+  LogOut,
+  MapPin,
+  Menu,
+  Users,
+  X,
+} from 'lucide-react';
+import { api } from '../api/client';
 import { useAuth } from '../auth/useAuth';
 import { initialsOf } from '../lib/format';
-import { REPORT_ROLES, ROLE_LABELS, TOOL_ROLES, USER_ADMIN_ROLES } from '../lib/roles';
+import type { ReferralCounts } from '../lib/referrals';
+import { REFERRAL_ROLES, REPORT_ROLES, ROLE_LABELS, TOOL_ROLES, USER_ADMIN_ROLES } from '../lib/roles';
 import { Brand } from './Brand';
 
 export function Layout() {
@@ -14,7 +29,17 @@ export function Layout() {
   const isUserAdmin = !!user?.roles.some((r) => USER_ADMIN_ROLES.includes(r));
   const canSeeTools = !!user?.roles.some((r) => TOOL_ROLES.includes(r));
   const canSeeActivity = !!user?.roles.some((r) => REPORT_ROLES.includes(r));
+  const canSeeReferrals = !!user?.roles.some((r) => REFERRAL_ROLES.includes(r));
   const primaryRole = user?.roles[0] ? ROLE_LABELS[user.roles[0]] : '';
+
+  const counts = useQuery({
+    queryKey: ['referral-counts'],
+    queryFn: () => api<ReferralCounts>('/referrals/counts'),
+    enabled: canSeeReferrals,
+    refetchInterval: 60_000,
+  });
+  const active = counts.data ? counts.data.urgentActive + counts.data.highActive : 0;
+  const hasUrgent = (counts.data?.urgentActive ?? 0) > 0;
 
   return (
     <div className={menuOpen ? 'shell menu-open' : 'shell'}>
@@ -44,6 +69,20 @@ export function Layout() {
             <Home size={18} aria-hidden="true" />
             Overview
           </NavLink>
+          {canSeeReferrals && (
+            <NavLink to="/referrals" onClick={close}>
+              <LifeBuoy size={18} aria-hidden="true" />
+              Referrals
+              {active > 0 && (
+                <span
+                  className={hasUrgent ? 'nav-count urgent' : 'nav-count'}
+                  aria-label={`${active} need action${hasUrgent ? ', including urgent' : ''}`}
+                >
+                  {active}
+                </span>
+              )}
+            </NavLink>
+          )}
           {canSeeActivity && (
             <NavLink to="/activity" onClick={close}>
               <Activity size={18} aria-hidden="true" />
