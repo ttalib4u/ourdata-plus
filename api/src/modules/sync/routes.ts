@@ -1,8 +1,10 @@
 import { Router, type Request, type Response } from 'express';
-import { pool } from '../../db.js';
+import { z } from 'zod';
+import { pool, withTransaction } from '../../db.js';
 import { requireActiveDevice } from '../../lib/devices.js';
 import { HttpError } from '../../lib/errors.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { storeVisit, visitPayloadSchema, VisitRejected } from './storeVisit.js';
 
 export const syncRouter = Router();
 
@@ -90,4 +92,43 @@ syncRouter.get('/reference', async (req: Request, res: Response) => {
     })),
     consent: consent ? { id: consent.id, version: consent.version, content: consent.content } : null,
   });
+});
+
+const uploadSchema = z.object({ visits: z.array(z.unknown()).min(1).max(20) });
+
+// Completed visits from a phone. Each visit is stored in its own transaction.
+syncRouter.post('/visits', async (req: Request, res: Response) => {
+  const deviceId = await requireActiveDevice(req);
+  const { rows } = await pool.query<{ phc_id: string | null }>('SELECT phc_id FROM core.users WHERE id = $1', [
+    req.user!.id,
+  ]);
+  const phcId = rows[0]?.phc_id;
+  if (!phcId) throw new HttpError(409, 'no_phc', 'You are not assigned to a PHC. Ask an administrator.');
+
+  const { visits } = uploadSchema.parse(req.body);
+  const results: Array<{ localId: string; status: string; message?: string }> = [];
+
+  for (const raw of visits) {
+    const localId =
+      typeof raw === 'object' && raw !== null && 'localId' in raw ? String((raw as { localId: unknown }).localId) : 'unknown';
+    const parsed = visitPayloadSchema.safeParse(raw);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      results.push({ localId, status: 'rejected', message: issue ? `${issue.path.join('.')}: ${issue.message}` : 'Invalid visit' });
+      continue;
+    }
+    try {
+      const status = await withTransaction((client) => storeVisit(client, req, { deviceId, phcId }, parsed.data));
+      results.push({ localId, status });
+    } catch (err) {
+      if (err instanceof VisitRejected) {
+        results.push({ localId, status: 'rejected', message: err.message });
+      } else {
+        console.error(err);
+        results.push({ localId, status: 'error', message: 'Server problem. It will be retried.' });
+      }
+    }
+  }
+
+  res.json({ results });
 });

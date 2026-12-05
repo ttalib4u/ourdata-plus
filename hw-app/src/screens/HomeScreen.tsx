@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, ChevronRight, Lock, ShieldCheck, UserPlus, Wifi, WifiOff } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronRight, Lock, ShieldCheck, UploadCloud, UserPlus, Wifi, WifiOff } from 'lucide-react';
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
 import { ErrorBox, Field, Logo } from '../components/ui';
 import { login, messageFrom } from '../lib/api';
@@ -7,6 +7,7 @@ import type { DeviceInfo } from '../lib/db';
 import { useOnline } from '../lib/hooks';
 import { missingForVisits } from '../lib/reference';
 import { useReference } from '../lib/useReference';
+import { useUpload } from '../lib/useUpload';
 import { deleteVisit, displayName, loadVisits, STEP_LABELS, type Visit } from '../lib/visits';
 
 interface Props {
@@ -62,7 +63,7 @@ function SignInAgain({ device, onDone }: { device: DeviceInfo; onDone: () => voi
 
   return (
     <form className="inline-panel" onSubmit={submit}>
-      <p className="hint">Your online session has ended. Enter your password to update. Nothing on this phone is lost.</p>
+      <p className="hint">Your online session has ended. Enter your password to continue. Nothing on this phone is lost.</p>
       <ErrorBox message={error} />
       <Field
         label="Password"
@@ -73,7 +74,7 @@ function SignInAgain({ device, onDone }: { device: DeviceInfo; onDone: () => voi
         required
       />
       <button type="submit" className="block" disabled={busy}>
-        {busy ? 'Signing in…' : 'Sign in and update'}
+        {busy ? 'Signing in…' : 'Sign in'}
       </button>
     </form>
   );
@@ -92,12 +93,15 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
     reloadVisits();
   }, [reloadVisits]);
 
+  const { state: uploadState, upload } = useUpload(device, dataKey, onRevoked, reloadVisits);
+
   const firstName = device.fullName.split(' ')[0];
   const phcName = reference?.phc.name ?? device.phcName;
   const missing = reference ? missingForVisits(reference) : [];
   const ready = !!reference && missing.length === 0;
   const unfinished = visits.filter((v) => v.status !== 'screened');
-  const registered = visits.filter((v) => v.status === 'screened');
+  const completed = visits.filter((v) => v.status === 'screened');
+  const uploading = uploadState.status === 'uploading';
 
   async function discard(visit: Visit) {
     if (!window.confirm(`Discard the unfinished visit for ${displayName(visit)}? This deletes it from this phone.`)) return;
@@ -136,7 +140,7 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
           </span>
           <span className="action-text">
             <strong>Start a visit</strong>
-            <span>{ready ? 'Register a person and take consent.' : 'Available once this phone is ready.'}</span>
+            <span>{ready ? 'Register, take consent and screen.' : 'Available once this phone is ready.'}</span>
           </span>
           <ChevronRight size={20} aria-hidden="true" className="action-arrow" />
         </button>
@@ -167,15 +171,46 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
           </section>
         )}
 
-        {registered.length > 0 && (
+        {(completed.length > 0 || uploadState.status !== 'idle') && (
           <section className="card">
             <div className="card-head">
-              <h2>Completed visits on this phone</h2>
-              <span className="badge warn">{registered.length} waiting to sync</span>
+              <h2>Completed visits</h2>
+              {completed.length > 0 && <span className="badge warn">{completed.length} waiting to upload</span>}
             </div>
             <p className="muted small">
-              Saved encrypted on this phone. They’ll upload to the PHC once syncing is added, then leave the phone.
+              {completed.length > 0
+                ? 'Saved encrypted on this phone. They upload automatically when you’re online, then leave the phone.'
+                : 'Every completed visit has been uploaded.'}
             </p>
+
+            {uploadState.status === 'done' && uploadState.uploaded > 0 && (
+              <div className="alert success" role="status">
+                <CheckCircle2 size={18} aria-hidden="true" />
+                {uploadState.uploaded} {uploadState.uploaded === 1 ? 'visit' : 'visits'} uploaded and removed from this phone.
+              </div>
+            )}
+            {uploadState.status === 'done' && uploadState.rejected.length > 0 && (
+              <div className="alert error" role="alert">
+                <strong>Not accepted by the server:</strong>
+                <ul className="rejected-list">
+                  {uploadState.rejected.map((r) => (
+                    <li key={r.localId}>
+                      {r.name}: {r.message}
+                    </li>
+                  ))}
+                </ul>
+                They stay on this phone. Contact your administrator.
+              </div>
+            )}
+            {uploadState.status === 'error' && <div className="alert error">{uploadState.message}</div>}
+            {uploadState.status === 'needsSignIn' && <SignInAgain device={device} onDone={() => void upload()} />}
+
+            {completed.length > 0 && uploadState.status !== 'needsSignIn' && (
+              <button type="button" className="block" disabled={!online || uploading} onClick={() => void upload()}>
+                <UploadCloud size={18} aria-hidden="true" />
+                {uploading ? 'Uploading…' : 'Upload now'}
+              </button>
+            )}
           </section>
         )}
 
@@ -234,7 +269,9 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
             </div>
           )}
           {sync.status === 'error' && <div className="alert error">{sync.message}</div>}
-          {sync.status === 'needsSignIn' && <SignInAgain device={device} onDone={() => void update()} />}
+          {sync.status === 'needsSignIn' && uploadState.status !== 'needsSignIn' && (
+            <SignInAgain device={device} onDone={() => void update()} />
+          )}
 
           {sync.status !== 'needsSignIn' && (
             <button
@@ -268,7 +305,7 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
 
         <p className="footnote">
           <ShieldCheck size={18} aria-hidden="true" />
-          Records on this phone are encrypted, and they leave the phone once synced.
+          Records on this phone are encrypted, and they leave the phone once uploaded.
         </p>
       </main>
     </div>
