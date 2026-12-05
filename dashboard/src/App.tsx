@@ -1,16 +1,17 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
-import { TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
+import { REPORT_ROLES, TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
+import { ActivityPage } from './pages/ActivityPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
+import { ConsentPage } from './pages/ConsentPage';
+import { ConsentVersionPage } from './pages/ConsentVersionPage';
 import { HomePage } from './pages/HomePage';
 import { LocationsPage } from './pages/LocationsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ToolsPage } from './pages/ToolsPage';
 import { ToolVersionPage } from './pages/ToolVersionPage';
 import { UsersPage } from './pages/UsersPage';
-import { ConsentPage } from './pages/ConsentPage';
-import { ConsentVersionPage } from './pages/ConsentVersionPage';
 
 export default function App() {
   return (
@@ -32,6 +33,14 @@ export default function App() {
         }
       >
         <Route index element={<HomePage />} />
+        <Route
+          path="activity"
+          element={
+            <RequireAuth roles={REPORT_ROLES}>
+              <ActivityPage />
+            </RequireAuth>
+          }
+        />
         <Route
           path="users"
           element={

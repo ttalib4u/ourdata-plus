@@ -11,6 +11,7 @@ import { devicesRouter } from './modules/devices/routes.js';
 import { consentRouter } from './modules/consent/routes.js';
 import { syncRouter } from './modules/sync/routes.js';
 import { config } from './config.js';
+import { reportsRouter } from './modules/reports/routes.js';
 
 export function createApp() {
   const app = express();
@@ -43,6 +44,7 @@ export function createApp() {
   api.use('/devices', devicesRouter);
   api.use('/consent', consentRouter);
   api.use('/sync', syncRouter);
+  api.use('/reports', reportsRouter);
 
   app.use('/api', api);
 

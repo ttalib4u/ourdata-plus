@@ -6,6 +6,7 @@ import { eraseAll, getDevice, getLock, type DeviceInfo } from './lib/db';
 import { useAutoLock } from './lib/hooks';
 import { isRevoked } from './lib/revocation';
 import type { Visit } from './lib/visits';
+import { HistoryScreen } from './screens/HistoryScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MessageScreen } from './screens/MessageScreen';
 import { PinScreen } from './screens/PinScreen';
@@ -14,7 +15,7 @@ import { SetupScreen } from './screens/SetupScreen';
 import { SignInScreen } from './screens/SignInScreen';
 import { VisitFlow } from './screens/VisitFlow';
 
-type View = { name: 'home' } | { name: 'visit'; visit?: Visit; key: string };
+type View = { name: 'home' } | { name: 'history' } | { name: 'visit'; visit?: Visit; key: string };
 
 type Stage =
   | { name: 'loading' }
@@ -162,6 +163,15 @@ export default function App() {
           />
         );
       }
+      if (stage.view.name === 'history') {
+        return (
+          <HistoryScreen
+            device={stage.device}
+            onBack={() => showView({ name: 'home' })}
+            onRevoked={() => void handleRevoked()}
+          />
+        );
+      }
       return (
         <HomeScreen
           device={stage.device}
@@ -170,6 +180,7 @@ export default function App() {
           onRevoked={() => void handleRevoked()}
           onStartVisit={() => showView({ name: 'visit', key: crypto.randomUUID() })}
           onOpenVisit={(visit) => showView({ name: 'visit', visit, key: visit.localId })}
+          onOpenHistory={() => showView({ name: 'history' })}
         />
       );
 

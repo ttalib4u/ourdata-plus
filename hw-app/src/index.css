@@ -541,3 +541,48 @@ button.small { min-height: 44px; padding: 8px 14px; font-size: 0.95rem; }
 .rejected-list { margin: 6px 0; padding-left: 18px; }
 button.block svg { vertical-align: -3px; margin-right: 6px; }
 
+/* Uploaded-visit history */
+.period-tabs .segment { min-width: 0; padding: 10px 8px; }
+.empty-card { display: grid; justify-items: center; gap: 10px; text-align: center; color: var(--muted); }
+.empty-card p { margin: 0; }
+.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.history-item {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.history-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.history-meta { font-size: 0.88rem; color: var(--muted); }
+.code-chip {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+  border: 1px dashed var(--line-strong);
+}
+.score-lines { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.score-lines li { display: flex; justify-content: space-between; gap: 12px; font-size: 0.92rem; }
+.score-lines li span:first-child { font-weight: 600; }
+.score-lines li span:last-child { text-align: right; color: var(--muted); }
+.referral-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  margin-top: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+.referral-tag.urgent { background: var(--danger-soft); color: var(--danger); }
+

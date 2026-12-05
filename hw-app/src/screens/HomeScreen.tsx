@@ -1,9 +1,20 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, ChevronRight, Lock, ShieldCheck, UploadCloud, UserPlus, Wifi, WifiOff } from 'lucide-react';
-import { ChangePasswordForm } from '../components/ChangePasswordForm';
-import { ErrorBox, Field, Logo } from '../components/ui';
-import { login, messageFrom } from '../lib/api';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  History,
+  Lock,
+  ShieldCheck,
+  UploadCloud,
+  UserPlus,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import { SignInAgain } from '../components/SignInAgain';
+import { Logo } from '../components/ui';
 import type { DeviceInfo } from '../lib/db';
+import { fetchHistory, type HistorySummary } from '../lib/history';
 import { useOnline } from '../lib/hooks';
 import { missingForVisits } from '../lib/reference';
 import { useReference } from '../lib/useReference';
@@ -17,6 +28,7 @@ interface Props {
   onRevoked: () => void;
   onStartVisit: () => void;
   onOpenVisit: (visit: Visit) => void;
+  onOpenHistory: () => void;
 }
 
 function greeting(): string {
@@ -30,60 +42,11 @@ function formatTime(iso: string): string {
   return new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
-function SignInAgain({ device, onDone }: { device: DeviceInfo; onDone: () => void }) {
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [mustChange, setMustChange] = useState(false);
-
-  if (mustChange) {
-    return (
-      <div className="inline-panel">
-        <p className="hint">Your administrator reset your password. Choose a new one to continue.</p>
-        <ChangePasswordForm onDone={() => onDone()} />
-      </div>
-    );
-  }
-
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const user = await login(device.email, password);
-      if (user.id !== device.userId) return setError('This phone belongs to a different account.');
-      if (user.mustChangePassword) return setMustChange(true);
-      onDone();
-    } catch (err) {
-      setError(messageFrom(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form className="inline-panel" onSubmit={submit}>
-      <p className="hint">Your online session has ended. Enter your password to continue. Nothing on this phone is lost.</p>
-      <ErrorBox message={error} />
-      <Field
-        label="Password"
-        type="password"
-        autoComplete="current-password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        required
-      />
-      <button type="submit" className="block" disabled={busy}>
-        {busy ? 'Signing in…' : 'Sign in'}
-      </button>
-    </form>
-  );
-}
-
-export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, onOpenVisit }: Props) {
+export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, onOpenVisit, onOpenHistory }: Props) {
   const online = useOnline();
   const { reference, sync, update } = useReference(device.deviceId, onRevoked);
   const [visits, setVisits] = useState<Visit[]>([]);
+  const [history, setHistory] = useState<HistorySummary | null>(null);
 
   const reloadVisits = useCallback(() => {
     void loadVisits(dataKey).then(setVisits);
@@ -94,6 +57,24 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
   }, [reloadVisits]);
 
   const { state: uploadState, upload } = useUpload(device, dataKey, onRevoked, reloadVisits);
+
+  // Counts of uploaded visits for this account. Counts only; nothing personal is kept.
+  const loadHistorySummary = useCallback(async () => {
+    if (!navigator.onLine) return;
+    try {
+      setHistory((await fetchHistory(device.deviceId, 'today')).summary);
+    } catch {
+      // The history screen shows any problem when opened.
+    }
+  }, [device.deviceId]);
+
+  useEffect(() => {
+    void loadHistorySummary();
+  }, [loadHistorySummary, online]);
+
+  useEffect(() => {
+    if (uploadState.status === 'done') void loadHistorySummary();
+  }, [uploadState, loadHistorySummary]);
 
   const firstName = device.fullName.split(' ')[0];
   const phcName = reference?.phc.name ?? device.phcName;
@@ -145,6 +126,23 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
           <ChevronRight size={20} aria-hidden="true" className="action-arrow" />
         </button>
 
+        <button type="button" className="action-card" onClick={onOpenHistory}>
+          <span className="action-icon" aria-hidden="true">
+            <History size={24} />
+          </span>
+          <span className="action-text">
+            <strong>Uploaded visits</strong>
+            <span>
+              {history
+                ? `${history.today} today, ${history.last7} in the last 7 days, ${history.total} in total`
+                : online
+                  ? 'Everything you’ve uploaded, from any phone.'
+                  : 'Connect to the internet to see them.'}
+            </span>
+          </span>
+          <ChevronRight size={20} aria-hidden="true" className="action-arrow" />
+        </button>
+
         {unfinished.length > 0 && (
           <section className="card">
             <h2>Unfinished visits</h2>
@@ -174,8 +172,8 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
         {(completed.length > 0 || uploadState.status !== 'idle') && (
           <section className="card">
             <div className="card-head">
-              <h2>Completed visits</h2>
-              {completed.length > 0 && <span className="badge warn">{completed.length} waiting to upload</span>}
+              <h2>Waiting to upload</h2>
+              {completed.length > 0 && <span className="badge warn">{completed.length} on this phone</span>}
             </div>
             <p className="muted small">
               {completed.length > 0

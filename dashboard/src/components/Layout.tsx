@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { ClipboardList, FileText, Home, KeyRound, LogOut, MapPin, Menu, Users, X } from 'lucide-react';
+import { Activity, ClipboardList, FileText, Home, KeyRound, LogOut, MapPin, Menu, Users, X } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
 import { initialsOf } from '../lib/format';
-import { ROLE_LABELS, TOOL_ROLES, USER_ADMIN_ROLES } from '../lib/roles';
+import { REPORT_ROLES, ROLE_LABELS, TOOL_ROLES, USER_ADMIN_ROLES } from '../lib/roles';
 import { Brand } from './Brand';
 
 export function Layout() {
@@ -13,6 +13,7 @@ export function Layout() {
 
   const isUserAdmin = !!user?.roles.some((r) => USER_ADMIN_ROLES.includes(r));
   const canSeeTools = !!user?.roles.some((r) => TOOL_ROLES.includes(r));
+  const canSeeActivity = !!user?.roles.some((r) => REPORT_ROLES.includes(r));
   const primaryRole = user?.roles[0] ? ROLE_LABELS[user.roles[0]] : '';
 
   return (
@@ -43,6 +44,12 @@ export function Layout() {
             <Home size={18} aria-hidden="true" />
             Overview
           </NavLink>
+          {canSeeActivity && (
+            <NavLink to="/activity" onClick={close}>
+              <Activity size={18} aria-hidden="true" />
+              Activity
+            </NavLink>
+          )}
           {canSeeTools && (
             <NavLink to="/tools" onClick={close}>
               <ClipboardList size={18} aria-hidden="true" />
