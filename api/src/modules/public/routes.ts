@@ -203,3 +203,40 @@ publicRouter.post('/requests/track', trackLimit, async (req: Request, res: Respo
     events: events.map((e) => ({ at: e.created_at, status: e.status_to, message: e.public_message })),
   });
 });
+
+/* Reply when the reviewers ask for more information */
+const replySchema = trackSchema.extend({
+  message: z.string().trim().min(10, 'Write your reply in at least 10 characters').max(3000),
+});
+
+publicRouter.post('/requests/reply', trackLimit, async (req: Request, res: Response) => {
+  const input = replySchema.parse(req.body);
+
+  const { rows } = await pool.query<{ id: string; status: RequestStatus; tracking_key_hash: string }>(
+    'SELECT id, status, tracking_key_hash FROM governance.data_requests WHERE reference = $1',
+    [input.reference],
+  );
+  const found = rows[0];
+  if (!found || !trackingKeyMatches(input.trackingKey, found.tracking_key_hash)) {
+    throw new HttpError(404, 'not_found', 'No request matches that reference and key');
+  }
+  if (found.status !== 'needs_info') {
+    throw new HttpError(409, 'wrong_status', 'This request is not waiting for a reply');
+  }
+
+  await withTransaction(async (client) => {
+    await client.query(`UPDATE governance.data_requests SET status = 'under_review', updated_at = now() WHERE id = $1`, [found.id]);
+    await client.query(
+      `INSERT INTO governance.request_events (request_id, event, status_to, public_message)
+       VALUES ($1, 'requester_replied', 'under_review', $2)`,
+      [found.id, `Your reply: ${input.message}`],
+    );
+    await audit(
+      req,
+      { action: 'data_request.requester_replied', entityType: 'data_request', entityId: found.id, actorUserId: null, details: {} },
+      client,
+    );
+  });
+
+  res.json({ status: 'under_review' });
+});

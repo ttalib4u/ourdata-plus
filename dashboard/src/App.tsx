@@ -14,6 +14,8 @@ import { ReferralsPage } from './pages/ReferralsPage';
 import { ToolsPage } from './pages/ToolsPage';
 import { ToolVersionPage } from './pages/ToolVersionPage';
 import { UsersPage } from './pages/UsersPage';
+import { RequestsPage } from './pages/Requests';
+import { RequestDetailPage } from './pages/RequestDetail';
 
 export default function App() {
   return (
@@ -51,6 +53,8 @@ export default function App() {
             </RequireAuth>
           }
         />
+        <Route path="/requests" element={<RequestsPage />} />
+        <Route path="/requests/:id" element={<RequestDetailPage />} />
         <Route
           path="activity"
           element={

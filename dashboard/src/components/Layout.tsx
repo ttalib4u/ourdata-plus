@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FileText,
   Home,
+  Inbox,
   KeyRound,
   LifeBuoy,
   LogOut,
@@ -18,7 +19,8 @@ import { api } from '../api/client';
 import { useAuth } from '../auth/useAuth';
 import { initialsOf } from '../lib/format';
 import type { ReferralCounts } from '../lib/referrals';
-import { REFERRAL_ROLES, REPORT_ROLES, ROLE_LABELS, TOOL_ROLES, USER_ADMIN_ROLES } from '../lib/roles';
+import { fetchRequestCounts } from '../lib/requests';
+import { REFERRAL_ROLES, REPORT_ROLES, REQUEST_ROLES, ROLE_LABELS, TOOL_ROLES, USER_ADMIN_ROLES } from '../lib/roles';
 import { Brand } from './Brand';
 
 export function Layout() {
@@ -30,6 +32,7 @@ export function Layout() {
   const canSeeTools = !!user?.roles.some((r) => TOOL_ROLES.includes(r));
   const canSeeActivity = !!user?.roles.some((r) => REPORT_ROLES.includes(r));
   const canSeeReferrals = !!user?.roles.some((r) => REFERRAL_ROLES.includes(r));
+  const canSeeRequests = !!user?.roles.some((r) => REQUEST_ROLES.includes(r));
   const primaryRole = user?.roles[0] ? ROLE_LABELS[user.roles[0]] : '';
 
   const counts = useQuery({
@@ -40,6 +43,14 @@ export function Layout() {
   });
   const active = counts.data ? counts.data.urgentActive + counts.data.highActive : 0;
   const hasUrgent = (counts.data?.urgentActive ?? 0) > 0;
+
+  const requestCounts = useQuery({
+    queryKey: ['request-counts'],
+    queryFn: fetchRequestCounts,
+    enabled: canSeeRequests,
+    refetchInterval: 60_000,
+  });
+  const waitingRequests = requestCounts.data?.waiting ?? 0;
 
   return (
     <div className={menuOpen ? 'shell menu-open' : 'shell'}>
@@ -79,6 +90,17 @@ export function Layout() {
                   aria-label={`${active} need action${hasUrgent ? ', including urgent' : ''}`}
                 >
                   {active}
+                </span>
+              )}
+            </NavLink>
+          )}
+          {canSeeRequests && (
+            <NavLink to="/requests" onClick={close}>
+              <Inbox size={18} aria-hidden="true" />
+              Data requests
+              {waitingRequests > 0 && (
+                <span className="nav-count" aria-label={`${waitingRequests} waiting for safety review`}>
+                  {waitingRequests}
                 </span>
               )}
             </NavLink>
