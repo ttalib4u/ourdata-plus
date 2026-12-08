@@ -158,16 +158,14 @@ export function computeFlags(r: ReviewableRequest, match: ConsentMatch, today = 
   return flags;
 }
 
-/* The one place the review reads clinical tables. If your column names differ, adjust here. */
+//* The one place the review reads clinical tables. If your column names differ, adjust here. */
 const SCOPE = `
   SELECT DISTINCT v.person_code, v.phc_id
     FROM clinical.visits v
     JOIN clinical.screenings s ON s.visit_id = v.id
-    JOIN core.tool_versions tv ON tv.id = s.tool_version_id
-    JOIN core.screening_tools t ON t.id = tv.tool_id
-   WHERE t.code = ANY($1::text[])
-     AND v.visited_at >= $2::date
-     AND v.visited_at < $3::date + 1
+   WHERE s.tool_code = ANY($1::text[])
+     AND v.completed_at >= $2::date
+     AND v.completed_at < $3::date + 1
      AND (cardinality($4::uuid[]) = 0 OR v.phc_id = ANY($4::uuid[]))`;
 
 export async function consentMatch(client: PoolClient, r: ReviewableRequest): Promise<ConsentMatch> {
@@ -177,7 +175,7 @@ export async function consentMatch(client: PoolClient, r: ReviewableRequest): Pr
     `WITH scope AS (${SCOPE})
      SELECT sc.phc_id, p.name,
             count(DISTINCT sc.person_code) AS screened,
-            count(DISTINCT sc.person_code) FILTER (WHERE cc.granted) AS eligible
+            count(DISTINCT sc.person_code) FILTER (WHERE cc.answer = 'yes') AS eligible
        FROM scope sc
        JOIN core.locations p ON p.id = sc.phc_id
        LEFT JOIN governance.current_consents cc ON cc.person_code = sc.person_code AND cc.purpose = $5
@@ -189,7 +187,7 @@ export async function consentMatch(client: PoolClient, r: ReviewableRequest): Pr
   const { rows: totals } = await client.query<{ screened: string; eligible: string }>(
     `WITH scope AS (${SCOPE})
      SELECT count(DISTINCT sc.person_code) AS screened,
-            count(DISTINCT sc.person_code) FILTER (WHERE cc.granted) AS eligible
+            count(DISTINCT sc.person_code) FILTER (WHERE cc.answer = 'yes') AS eligible
        FROM scope sc
        LEFT JOIN governance.current_consents cc ON cc.person_code = sc.person_code AND cc.purpose = $5`,
     params,
