@@ -29,20 +29,24 @@ import {
   type StopGround,
 } from '../lib/requests';
 import './requests.css';
+import { useQueryClient } from '@tanstack/react-query';
 
 export function RequestDetailPage() {
   const { id = '' } = useParams();
   const [data, setData] = useState<RequestDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const queryClient = useQueryClient();
+
   const load = useCallback(async () => {
     try {
       setData(await fetchRequest(id));
       setError(null);
+      void queryClient.invalidateQueries({ queryKey: ['request-counts'] });
     } catch (err) {
       setError(errorText(err));
     }
-  }, [id]);
+  }, [id, queryClient]);
 
   useEffect(() => {
     void load();

@@ -38,5 +38,5 @@ export const REPORT_ROLES: Role[] = ['system_admin', 'host_admin', 'clinical_sup
 
 export const REFERRAL_ROLES: Role[] = ['clinical_supervisor', 'facility_head'];
 
-export const REQUEST_ROLES = ['system_admin', 'host_admin', 'safety_committee'];
+export const REQUEST_ROLES: Role[] = ['system_admin', 'host_admin', 'safety_committee'];
 

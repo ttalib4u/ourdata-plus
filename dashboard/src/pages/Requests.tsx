@@ -4,7 +4,6 @@ import { timeAgo } from '../lib/format';
 import {
   ACCESS_LABELS,
   errorText,
-  fetchRequestCounts,
   fetchRequests,
   PURPOSE_LABELS,
   STATUS_LABELS,
@@ -84,23 +83,4 @@ export function RequestsPage() {
       )}
     </div>
   );
-}
-
-/** Sidebar badge: requests that are new or under safety review. */
-export function RequestsBadge() {
-  const [count, setCount] = useState(0);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      fetchRequestCounts()
-        .then((c) => live && setCount(c.waiting))
-        .catch(() => undefined);
-    void load();
-    const timer = window.setInterval(load, 60_000);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
-  }, []);
-  return count > 0 ? <span className="rq-nav-badge">{count}</span> : null;
 }
