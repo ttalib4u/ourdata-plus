@@ -292,3 +292,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .decision-summary { max-width: 70ch; }
 .empty { margin-top: 24px; padding: 28px; border: 1px dashed var(--line-strong); border-radius: 16px; color: var(--muted); }
 
+
+/* Approved access on the Track page */
+.access-panel { margin-top: 24px; padding: 20px; border-radius: 14px; background: var(--good-soft); display: grid; gap: 10px; }
+.access-panel h3 { margin: 0; }
+

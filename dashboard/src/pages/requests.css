@@ -110,3 +110,12 @@
 .rq-form input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-strong, #cdd2de); background: var(--surface, #fff); color: inherit; }
 .rq-form label.rq-pill { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
 .rq-pill input { width: auto; min-height: 0; flex: none; }
+
+
+/* Keep the dashboard's dark button hover off tabs and light buttons */
+.rq-tab:hover:not(:disabled) { background: transparent; border-color: transparent; color: var(--ink, #1a1f36); }
+.rq-tab.active:hover:not(:disabled) { color: var(--primary, #2b3a8c); border-bottom-color: var(--primary, #2b3a8c); }
+.rq-btn:hover:not(:disabled) { background: var(--paper, #f4f5f9); border-color: var(--line-strong, #cdd2de); color: var(--ink, #1a1f36); }
+.rq-btn.primary:hover:not(:disabled) { background: var(--indigo-hover, #23307a); border-color: var(--indigo-hover, #23307a); color: #fff; }
+.rq-btn.danger:hover:not(:disabled) { background: rgba(180, 35, 24, 0.08); border-color: #b42318; color: #b42318; }
+

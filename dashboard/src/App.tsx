@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
-import { COUNCIL_ROLES, REFERRAL_ROLES, REPORT_ROLES, REQUEST_ROLES, TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
+import { ACCESS_ROLES, COUNCIL_ROLES, REFERRAL_ROLES, REPORT_ROLES, REQUEST_ROLES, TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
 import { ActivityPage } from './pages/ActivityPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ConsentPage } from './pages/ConsentPage';
@@ -18,6 +18,8 @@ import { RequestsPage } from './pages/Requests';
 import { RequestDetailPage } from './pages/RequestDetail';
 import { CouncilPage } from './pages/CouncilPage';
 import { CouncilRequestPage } from './pages/CouncilRequestPage';
+import { AccessPage } from './pages/AccessPage';
+import { AccessDetailPage } from './pages/AccessDetailPage';
 
 export default function App() {
   return (
@@ -84,6 +86,22 @@ export default function App() {
           element={
             <RequireAuth roles={COUNCIL_ROLES}>
               <CouncilRequestPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="access"
+          element={
+            <RequireAuth roles={ACCESS_ROLES}>
+              <AccessPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="access/:id"
+          element={
+            <RequireAuth roles={ACCESS_ROLES}>
+              <AccessDetailPage />
             </RequireAuth>
           }
         />

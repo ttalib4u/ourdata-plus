@@ -362,6 +362,15 @@ councilRouter.post('/requests/:id/close', async (req: Request, res: Response) =>
     );
     await client.query('UPDATE governance.data_requests SET status = $2, updated_at = now() WHERE id = $1', [id, tally.outcome]);
 
+    if (approved) {
+      // The approval becomes an access grant. It opens once the data sharing agreement is signed.
+      await client.query(
+        `INSERT INTO governance.access_grants (request_id, access_type, purpose, scope, conditions, duration_months)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, r.access_type, r.purpose, r.data_elements, conditions, r.duration_months],
+      );
+    }
+
     const why = approved
       ? ''
       : !tally.majority
@@ -373,7 +382,7 @@ councilRouter.post('/requests/:id/close', async (req: Request, res: Response) =>
       [
         id,
         tally.outcome,
-        `The community council ${approved ? 'approved' : 'declined'} this request (${tallySentence(tally)}).${why} ${input.publicSummary}${conditions ? ` Conditions: ${conditions}` : ''}`,
+        `The community council ${approved ? 'approved' : 'declined'} this request (${tallySentence(tally)}).${why} ${input.publicSummary}${conditions ? ` Conditions: ${conditions}` : ''}${approved ? ' Next, OurData+ will contact you to sign the data sharing agreement. Access starts once it is signed.' : ''}`,
         user.id,
       ],
     );

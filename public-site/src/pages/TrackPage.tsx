@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { TextInput } from '../components/fields';
 import { api, messageFrom } from '../lib/api';
 import { STATUS_LABELS } from '../lib/request';
+import { AccessPanel, type AccessInfo } from '../components/AccessPanel';
 
 interface TrackResponse {
   request: {
@@ -13,6 +14,7 @@ interface TrackResponse {
     updatedAt: string;
   };
   events: { at: string; status: string | null; message: string }[];
+  access: AccessInfo | null;
 }
 
 function formatTime(iso: string): string {
@@ -112,6 +114,8 @@ export function TrackPage() {
               </li>
             ))}
           </ol>
+
+          {result.access && creds && <AccessPanel access={result.access} creds={creds} />}
 
           {replySent && <p className="hint" style={{ marginTop: 16 }}>Reply sent. The review has resumed.</p>}
 

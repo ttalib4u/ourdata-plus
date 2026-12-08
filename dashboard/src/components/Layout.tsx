@@ -15,6 +15,7 @@ import {
   Menu,
   Users,
   X,
+  ShieldCheck,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/useAuth';
@@ -23,6 +24,7 @@ import type { ReferralCounts } from '../lib/referrals';
 import { fetchCouncilCounts } from '../lib/council';
 import { fetchRequestCounts } from '../lib/requests';
 import {
+  ACCESS_ROLES,
   COUNCIL_ROLES,
   REFERRAL_ROLES,
   REPORT_ROLES,
@@ -44,6 +46,7 @@ export function Layout() {
   const canSeeReferrals = !!user?.roles.some((r) => REFERRAL_ROLES.includes(r));
   const canSeeRequests = !!user?.roles.some((r) => REQUEST_ROLES.includes(r));
   const canSeeCouncil = !!user?.roles.some((r) => COUNCIL_ROLES.includes(r));
+  const canSeeAccess = !!user?.roles.some((r) => ACCESS_ROLES.includes(r));
   const primaryRole = user?.roles[0] ? ROLE_LABELS[user.roles[0]] : '';
 
   const counts = useQuery({
@@ -136,6 +139,12 @@ export function Layout() {
                   {councilBadge}
                 </span>
               )}
+            </NavLink>
+          )}
+          {canSeeAccess && (
+            <NavLink to="/access" onClick={close}>
+              <ShieldCheck size={18} aria-hidden="true" />
+              Access
             </NavLink>
           )}
           {canSeeActivity && (

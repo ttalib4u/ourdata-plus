@@ -15,12 +15,21 @@ interface Decision {
   votes: { approved: number; declined: number; steppedBack: number; didNotVote: number } | null;
   conditions: string | null;
   summary: string;
+  access: { status: string; endsAt: string | null; uses: number } | null;
 }
 
 const OUTCOME_LABELS = {
   approved: 'Approved by the council',
   declined: 'Declined by the council',
   stopped: 'Stopped by the safety committee',
+};
+
+const ACCESS_STATUS: Record<string, string> = {
+  awaiting_agreement: 'Access waits for a signed agreement',
+  active: 'Access open',
+  expired: 'Access ended',
+  revoked: 'Access revoked',
+  closed: 'Access closed',
 };
 
 function formatDate(iso: string): string {
@@ -78,6 +87,8 @@ export function DecisionsPage() {
                   (d.votes.steppedBack ? `, ${d.votes.steppedBack} stepped back` : '') +
                   (d.votes.didNotVote ? `, ${d.votes.didNotVote} did not vote` : '')}
               .
+              {d.access &&
+                ` ${d.access.status === 'active' && d.access.endsAt ? `Access open until ${formatDate(d.access.endsAt)}` : (ACCESS_STATUS[d.access.status] ?? '')}. Data released ${d.access.uses} ${d.access.uses === 1 ? 'time' : 'times'}, every release logged.`}
             </p>
           </li>
         ))}

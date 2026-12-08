@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { pool, withTransaction } from '../../db.js';
+import { buildCountTables, effectiveStatus, logAccess, tablesToCsv, type GrantScope, type StoredGrantStatus } from '../../lib/access.js';
 import { audit } from '../../lib/audit.js';
 import { HttpError } from '../../lib/errors.js';
 import {
@@ -201,7 +202,91 @@ publicRouter.post('/requests/track', trackLimit, async (req: Request, res: Respo
       updatedAt: found.updated_at,
     },
     events: events.map((e) => ({ at: e.created_at, status: e.status_to, message: e.public_message })),
+    access: await publicGrant(found.id),
   });
+});
+
+/* ---------- Access for the requester ---------- */
+
+interface PublicGrantRow {
+  id: string;
+  status: StoredGrantStatus;
+  access_type: string;
+  purpose: string;
+  scope: GrantScope;
+  conditions: string | null;
+  starts_at: Date | null;
+  ends_at: Date | null;
+  ended_reason: string | null;
+}
+
+async function grantFor(requestId: string): Promise<PublicGrantRow | null> {
+  const { rows } = await pool.query<PublicGrantRow>(
+    `SELECT id, status, access_type, purpose, scope, conditions, starts_at, ends_at, ended_reason
+       FROM governance.access_grants WHERE request_id = $1`,
+    [requestId],
+  );
+  return rows[0] ?? null;
+}
+
+async function publicGrant(requestId: string) {
+  const g = await grantFor(requestId);
+  if (!g) return null;
+  const status = effectiveStatus(g.status, g.ends_at);
+  return {
+    status,
+    accessType: g.access_type,
+    conditions: g.conditions,
+    startsAt: g.starts_at,
+    endsAt: g.ends_at,
+    endedReason: g.ended_reason,
+    canDownloadTables: status === 'active' && g.access_type === 'aggregate',
+  };
+}
+
+/** Finds the request by reference and private key, or refuses without saying which was wrong. */
+async function requestByKey(reference: string, trackingKey: string) {
+  const { rows } = await pool.query<{ id: string; reference: string; title: string; tracking_key_hash: string }>(
+    'SELECT id, reference, title, tracking_key_hash FROM governance.data_requests WHERE reference = $1',
+    [reference],
+  );
+  const found = rows[0];
+  if (!found || !trackingKeyMatches(trackingKey, found.tracking_key_hash)) {
+    throw new HttpError(404, 'not_found', 'No request matches that reference and key');
+  }
+  return found;
+}
+
+/* Counts-only access: the requester downloads their tables as CSV. Every download is logged. */
+publicRouter.post('/requests/data', trackLimit, async (req: Request, res: Response) => {
+  const input = trackSchema.parse(req.body);
+  const found = await requestByKey(input.reference, input.trackingKey);
+  const g = await grantFor(found.id);
+  if (!g) throw new HttpError(404, 'no_access', 'This request has no approved access');
+
+  const status = effectiveStatus(g.status, g.ends_at);
+  if (status === 'awaiting_agreement') throw new HttpError(409, 'not_started', 'Access starts once the data sharing agreement is signed');
+  if (status !== 'active') throw new HttpError(410, 'ended', 'This access has ended');
+  if (g.access_type !== 'aggregate') throw new HttpError(409, 'wrong_type', 'This access is not delivered as downloadable tables');
+
+  const tables = await buildCountTables(pool, g.purpose, g.scope);
+  await logAccess(pool, req, {
+    grantId: g.id,
+    action: 'tables_downloaded',
+    actorId: null,
+    actorLabel: 'requester',
+    details: { rows: tables.rows.length, suppressedCells: tables.suppressedCells },
+  });
+
+  const csv = tablesToCsv(tables, [
+    `OurData+ counts for ${found.reference}: ${found.title}`,
+    `Generated ${new Date().toISOString()}. Access ends ${g.ends_at?.toISOString().slice(0, 10)}.`,
+    `Only people who agreed to this use are counted. Cells under ${tables.minPeople} people are shown as <${tables.minPeople}.`,
+    ...(g.conditions ? [`Conditions: ${g.conditions.replace(/\s+/g, ' ')}`] : []),
+  ]);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${found.reference}-counts.csv"`);
+  res.send(csv);
 });
 
 /* Reply when the reviewers ask for more information */
@@ -241,7 +326,6 @@ publicRouter.post('/requests/reply', trackLimit, async (req: Request, res: Respo
   res.json({ status: 'under_review' });
 });
 
-
 /* Every decision, published without anyone's name */
 publicRouter.get('/decisions', async (_req: Request, res: Response) => {
   const { rows } = await pool.query<{
@@ -256,14 +340,20 @@ publicRouter.get('/decisions', async (_req: Request, res: Response) => {
     tally: Record<string, unknown> | null;
     conditions: string | null;
     summary: string;
+    grant_status: StoredGrantStatus | null;
+    ends_at: Date | null;
+    uses: string | null;
   }>(
     `SELECT r.reference, r.title, r.org_name, r.purpose, r.access_type,
-            'council' AS decided_by, d.outcome, d.decided_at, d.tally, d.conditions, d.public_summary AS summary
+            'council' AS decided_by, d.outcome, d.decided_at, d.tally, d.conditions, d.public_summary AS summary,
+            g.status AS grant_status, g.ends_at,
+            (SELECT count(*) FROM governance.access_log a WHERE a.grant_id = g.id AND a.actor_label = 'requester') AS uses
        FROM governance.council_decisions d
        JOIN governance.data_requests r ON r.id = d.request_id
+       LEFT JOIN governance.access_grants g ON g.request_id = r.id
      UNION ALL
      SELECT r.reference, r.title, r.org_name, r.purpose, r.access_type,
-            'safety_committee', 'stopped', e.created_at, NULL, NULL, e.public_message
+            'safety_committee', 'stopped', e.created_at, NULL, NULL, e.public_message, NULL, NULL, NULL
        FROM governance.request_events e
        JOIN governance.data_requests r ON r.id = e.request_id
       WHERE e.event = 'stopped'
@@ -291,6 +381,9 @@ publicRouter.get('/decisions', async (_req: Request, res: Response) => {
         : null,
       conditions: d.conditions,
       summary: d.summary,
+      access: d.grant_status
+        ? { status: effectiveStatus(d.grant_status, d.ends_at), endsAt: d.ends_at, uses: Number(d.uses) }
+        : null,
     })),
   });
 });
