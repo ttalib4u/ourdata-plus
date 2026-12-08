@@ -14,6 +14,7 @@ import { config } from './config.js';
 import { reportsRouter } from './modules/reports/routes.js';
 import { referralsRouter } from './modules/referrals/routes.js';
 import { publicRouter } from './modules/public/routes.js';
+import { dataRequestsRouter } from './modules/data-requests/routes.js';
 
 export function createApp() {
   const app = express();
@@ -49,6 +50,7 @@ export function createApp() {
   api.use('/reports', reportsRouter);
   api.use('/referrals', referralsRouter);
   api.use('/public', publicRouter);
+  api.use('/requests', dataRequestsRouter);
 
   app.use('/api', api);
 
