@@ -502,13 +502,24 @@ function CommitteePanel({ data, onDone }: { data: RequestDetail; onDone: () => P
           </div>
 
           {choice === 'clear' && (
-            <ul className="rq-ready">
-              <ReadyItem ok={checksDone}>Every check recorded</ReadyItem>
-              <ReadyItem ok={noFails}>No failed checks</ReadyItem>
-              <ReadyItem ok={enoughPeople}>
-                At least {data.minPeople} people agreed ({data.consentMatch.eligible} now)
-              </ReadyItem>
-            </ul>
+            <>
+              <ul className="rq-ready">
+                <ReadyItem ok={checksDone}>Every check recorded</ReadyItem>
+                <ReadyItem ok={noFails}>No failed checks</ReadyItem>
+                <ReadyItem ok={enoughPeople}>
+                  At least {data.minPeople} people agreed ({data.consentMatch.eligible} now)
+                </ReadyItem>
+              </ul>
+              {!(checksDone && noFails && enoughPeople) && (
+                <p className="rq-alert">
+                  {!checksDone
+                    ? `You can clear this request once all six checks in the Safety checklist below are recorded (${CHECK_KEYS.filter((k) => data.checks[k]).length} of 6 done).`
+                    : !noFails
+                      ? 'A check has failed, so this request cannot be cleared. Stop it instead, or change the check if it was recorded by mistake.'
+                      : `Only ${data.consentMatch.eligible} people agreed to this use, so nothing can be shared. Stop the request, or ask the requester to widen the period or PHCs.`}
+                </p>
+              )}
+            </>
           )}
 
           {choice === 'stop' && (
