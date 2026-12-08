@@ -22,21 +22,51 @@ function formatTime(iso: string): string {
 export function TrackPage() {
   const [reference, setReference] = useState('');
   const [trackingKey, setTrackingKey] = useState('');
+  const [creds, setCreds] = useState<{ reference: string; trackingKey: string } | null>(null);
   const [result, setResult] = useState<TrackResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [reply, setReply] = useState('');
+  const [replyError, setReplyError] = useState<string | null>(null);
+  const [replying, setReplying] = useState(false);
+  const [replySent, setReplySent] = useState(false);
+
+  async function load(c: { reference: string; trackingKey: string }) {
+    setResult(await api<TrackResponse>('/requests/track', { method: 'POST', body: c }));
+    setCreds(c);
+  }
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setReplySent(false);
     setBusy(true);
     try {
-      setResult(await api<TrackResponse>('/requests/track', { method: 'POST', body: { reference, trackingKey } }));
+      await load({ reference, trackingKey });
     } catch (err) {
       setResult(null);
+      setCreds(null);
       setError(messageFrom(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function sendReply(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!creds) return;
+    setReplyError(null);
+    setReplying(true);
+    try {
+      await api('/requests/reply', { method: 'POST', body: { ...creds, message: reply } });
+      setReply('');
+      setReplySent(true);
+      await load(creds);
+    } catch (err) {
+      setReplyError(messageFrom(err));
+    } finally {
+      setReplying(false);
     }
   }
 
@@ -73,6 +103,7 @@ export function TrackPage() {
               {STATUS_LABELS[result.request.status] ?? result.request.status}
             </span>
           </div>
+
           <ol className="timeline">
             {result.events.map((event, index) => (
               <li key={index}>
@@ -81,6 +112,26 @@ export function TrackPage() {
               </li>
             ))}
           </ol>
+
+          {replySent && <p className="hint" style={{ marginTop: 16 }}>Reply sent. The review has resumed.</p>}
+
+          {result.request.status === 'needs_info' && (
+            <form className="reply-form" onSubmit={sendReply}>
+              <h3>Reply to the reviewers</h3>
+              <p className="hint">Answer the latest message above. Your reply restarts the review.</p>
+              {replyError && (
+                <div className="alert error" role="alert">
+                  {replyError}
+                </div>
+              )}
+              <TextInput label="Your reply" multiline rows={5} maxLength={3000} value={reply} onChange={setReply} />
+              <div className="form-actions end">
+                <button type="submit" className="button primary" disabled={replying || reply.trim().length < 10}>
+                  {replying ? 'Sending…' : 'Send reply'}
+                </button>
+              </div>
+            </form>
+          )}
         </section>
       )}
     </div>
