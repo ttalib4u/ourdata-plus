@@ -27,15 +27,14 @@ export const VIEWS = {
 } as const satisfies Record<string, readonly RequestStatus[]>;
 export type RequestView = keyof typeof VIEWS;
 
-export const REVIEW_ACTIONS = ['start_review', 'ask_info', 'resume', 'send_to_council', 'stop', 'withdraw', 'note'] as const;
+/* Sending to the council or stopping is not an action: it happens when enough committee members decide (see council.ts). */
+export const REVIEW_ACTIONS = ['start_review', 'ask_info', 'resume', 'withdraw', 'note'] as const;
 export type ReviewAction = (typeof REVIEW_ACTIONS)[number];
 
 const RULES: Record<ReviewAction, { roles: readonly string[]; from: readonly RequestStatus[] }> = {
   start_review: { roles: REVIEW_ROLES, from: ['submitted'] },
   ask_info: { roles: REVIEW_ROLES, from: ['submitted', 'under_review'] },
   resume: { roles: REVIEW_ROLES, from: ['needs_info'] },
-  send_to_council: { roles: ['safety_committee'], from: ['under_review'] },
-  stop: { roles: ['safety_committee'], from: ['submitted', 'needs_info', 'under_review'] },
   withdraw: { roles: ['system_admin', 'host_admin'], from: ['submitted', 'needs_info', 'under_review', 'with_council'] },
   note: { roles: REVIEW_ROLES, from: REQUEST_STATUSES },
 };

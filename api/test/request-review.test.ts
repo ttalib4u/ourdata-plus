@@ -14,10 +14,10 @@ const plenty = { screened: 40, eligible: 30, byPhc: [] };
 const today = new Date('2027-07-01T00:00:00Z');
 
 describe('request review', () => {
-  it('only the safety committee sends to the council or stops', () => {
-    expect(allowedActions(['safety_committee'], 'under_review')).toContain('send_to_council');
-    expect(allowedActions(['host_admin'], 'under_review')).not.toContain('send_to_council');
-    expect(allowedActions(['host_admin'], 'under_review')).not.toContain('stop');
+  it('admins and the committee have the right actions', () => {
+    expect(allowedActions(['safety_committee'], 'under_review')).toContain('ask_info');
+    expect(allowedActions(['safety_committee'], 'under_review')).not.toContain('withdraw');
+    expect(allowedActions(['host_admin'], 'under_review')).toContain('withdraw');
     expect(allowedActions(['host_admin', 'safety_committee'], 'under_review')).toContain('withdraw');
     expect(canRecordChecks(['safety_committee'], 'submitted')).toBe(false);
     expect(canRecordChecks(['safety_committee'], 'under_review')).toBe(true);

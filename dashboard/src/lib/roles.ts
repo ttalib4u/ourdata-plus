@@ -40,3 +40,7 @@ export const REFERRAL_ROLES: Role[] = ['clinical_supervisor', 'facility_head'];
 
 export const REQUEST_ROLES: Role[] = ['system_admin', 'host_admin', 'safety_committee'];
 
+export const COUNCIL_ROLES: Role[] = ['council_member', 'facility_head', 'host_admin', 'system_admin'];
+
+export const SEAT_ADMIN_ROLES: Role[] = ['host_admin', 'system_admin'];
+

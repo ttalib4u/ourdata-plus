@@ -284,3 +284,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .reply-form h3 { margin-bottom: 4px; }
 .reply-form .hint { margin-bottom: 12px; }
 
+
+/* Decisions */
+.decisions { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 16px; }
+.decision { padding: 22px 24px; border: 1px solid var(--line); border-radius: 18px; display: grid; gap: 10px; }
+.decision h2 { font-size: 1.2rem; }
+.decision-summary { max-width: 70ch; }
+.empty { margin-top: 24px; padding: 28px; border: 1px dashed var(--line-strong); border-radius: 16px; color: var(--muted); }
+

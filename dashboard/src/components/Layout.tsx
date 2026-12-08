@@ -8,6 +8,7 @@ import {
   Home,
   Inbox,
   KeyRound,
+  Landmark,
   LifeBuoy,
   LogOut,
   MapPin,
@@ -19,8 +20,17 @@ import { api } from '../api/client';
 import { useAuth } from '../auth/useAuth';
 import { initialsOf } from '../lib/format';
 import type { ReferralCounts } from '../lib/referrals';
+import { fetchCouncilCounts } from '../lib/council';
 import { fetchRequestCounts } from '../lib/requests';
-import { REFERRAL_ROLES, REPORT_ROLES, REQUEST_ROLES, ROLE_LABELS, TOOL_ROLES, USER_ADMIN_ROLES } from '../lib/roles';
+import {
+  COUNCIL_ROLES,
+  REFERRAL_ROLES,
+  REPORT_ROLES,
+  REQUEST_ROLES,
+  ROLE_LABELS,
+  TOOL_ROLES,
+  USER_ADMIN_ROLES,
+} from '../lib/roles';
 import { Brand } from './Brand';
 
 export function Layout() {
@@ -33,6 +43,7 @@ export function Layout() {
   const canSeeActivity = !!user?.roles.some((r) => REPORT_ROLES.includes(r));
   const canSeeReferrals = !!user?.roles.some((r) => REFERRAL_ROLES.includes(r));
   const canSeeRequests = !!user?.roles.some((r) => REQUEST_ROLES.includes(r));
+  const canSeeCouncil = !!user?.roles.some((r) => COUNCIL_ROLES.includes(r));
   const primaryRole = user?.roles[0] ? ROLE_LABELS[user.roles[0]] : '';
 
   const counts = useQuery({
@@ -51,6 +62,17 @@ export function Layout() {
     refetchInterval: 60_000,
   });
   const waitingRequests = requestCounts.data?.waiting ?? 0;
+
+  const councilCounts = useQuery({
+    queryKey: ['council-counts'],
+    queryFn: fetchCouncilCounts,
+    enabled: canSeeCouncil,
+    refetchInterval: 60_000,
+  });
+  // Members see what still needs their own vote; facilitators see everything open.
+  const councilBadge = user?.roles.includes('council_member')
+    ? (councilCounts.data?.waitingForYou ?? 0)
+    : (councilCounts.data?.open ?? 0);
 
   return (
     <div className={menuOpen ? 'shell menu-open' : 'shell'}>
@@ -101,6 +123,17 @@ export function Layout() {
               {waitingRequests > 0 && (
                 <span className="nav-count" aria-label={`${waitingRequests} waiting for safety review`}>
                   {waitingRequests}
+                </span>
+              )}
+            </NavLink>
+          )}
+          {canSeeCouncil && (
+            <NavLink to="/council" onClick={close}>
+              <Landmark size={18} aria-hidden="true" />
+              Council
+              {councilBadge > 0 && (
+                <span className="nav-count" aria-label={`${councilBadge} waiting for a vote`}>
+                  {councilBadge}
                 </span>
               )}
             </NavLink>

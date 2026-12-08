@@ -88,3 +88,25 @@
   .rq-dl { grid-template-columns: 1fr; gap: 2px; }
   .rq-dl dd { margin-bottom: 8px; }
 }
+
+
+.rq-committee { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(43, 58, 140, 0.18); }
+.rq-committee h2 { margin: 0; font-size: 1.02rem; }
+.rq-members { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rq-members li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--surface, #fff); }
+.rq-member-reason { grid-column: 1 / -1; }
+.rq-decision-clear { background: rgba(34, 121, 79, 0.14); color: #22794f; }
+.rq-decision-stop { background: rgba(180, 35, 24, 0.12); color: #b42318; }
+.rq-decision-recuse { background: rgba(120, 120, 140, 0.15); color: var(--muted, #5e6578); }
+.rq-plain { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.rq-details { margin-top: 12px; }
+.rq-details summary { cursor: pointer; font-weight: 600; color: var(--primary, #2b3a8c); }
+.rq-details p { margin-top: 8px; }
+.rq-dl-tight { grid-template-columns: 130px 1fr; }
+.rq-ok { color: #22794f; }
+.rq-vote-approve, .rq-vote-approve_conditions { background: rgba(34, 121, 79, 0.14); color: #22794f; }
+.rq-vote-decline { background: rgba(180, 35, 24, 0.12); color: #b42318; }
+.rq-vote-recuse { background: rgba(120, 120, 140, 0.15); color: var(--muted, #5e6578); }
+.rq-form input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-strong, #cdd2de); background: var(--surface, #fff); color: inherit; }
+.rq-form label.rq-pill { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
+.rq-pill input { width: auto; min-height: 0; flex: none; }

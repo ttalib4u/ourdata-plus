@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
-import { REFERRAL_ROLES, REPORT_ROLES, TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
+import { COUNCIL_ROLES, REFERRAL_ROLES, REPORT_ROLES, REQUEST_ROLES, TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
 import { ActivityPage } from './pages/ActivityPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ConsentPage } from './pages/ConsentPage';
@@ -16,6 +16,8 @@ import { ToolVersionPage } from './pages/ToolVersionPage';
 import { UsersPage } from './pages/UsersPage';
 import { RequestsPage } from './pages/Requests';
 import { RequestDetailPage } from './pages/RequestDetail';
+import { CouncilPage } from './pages/CouncilPage';
+import { CouncilRequestPage } from './pages/CouncilRequestPage';
 
 export default function App() {
   return (
@@ -53,8 +55,38 @@ export default function App() {
             </RequireAuth>
           }
         />
-        <Route path="/requests" element={<RequestsPage />} />
-        <Route path="/requests/:id" element={<RequestDetailPage />} />
+        <Route
+          path="requests"
+          element={
+            <RequireAuth roles={REQUEST_ROLES}>
+              <RequestsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="requests/:id"
+          element={
+            <RequireAuth roles={REQUEST_ROLES}>
+              <RequestDetailPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="council"
+          element={
+            <RequireAuth roles={COUNCIL_ROLES}>
+              <CouncilPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="council/:id"
+          element={
+            <RequireAuth roles={COUNCIL_ROLES}>
+              <CouncilRequestPage />
+            </RequireAuth>
+          }
+        />
         <Route
           path="activity"
           element={

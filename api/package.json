@@ -13,7 +13,8 @@
     "migrate": "tsx src/migrate.ts",
     "typecheck": "tsc --noEmit",
     "create-admin": "tsx src/scripts/create-admin.ts",
-    "seed:tools": "tsx src/scripts/seed-tools.ts"
+    "seed:tools": "tsx src/scripts/seed-tools.ts",
+    "seed:demo": "tsx src/scripts/seed-demo.ts"
   },
   "license": "ISC",
   "type": "module",

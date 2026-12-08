@@ -1,4 +1,3 @@
-// Match your client's export if it differs.
 import { api } from '../api/client';
 
 export type RequestStatus =
@@ -13,7 +12,8 @@ export type RequestStatus =
 export type RequestView = 'review' | 'council' | 'closed';
 export type CheckKey = 'lawful_basis' | 'ethics' | 'cross_border' | 'minimisation' | 'consent_match' | 'clinical_safety';
 export type CheckResult = 'pass' | 'concern' | 'fail';
-export type ReviewAction = 'start_review' | 'ask_info' | 'resume' | 'send_to_council' | 'stop' | 'withdraw' | 'note';
+export type ReviewAction = 'start_review' | 'ask_info' | 'resume' | 'withdraw' | 'note';
+export type CommitteeDecision = 'clear' | 'stop' | 'recuse';
 export type StopGround = 'legal' | 'ethics' | 'data_protection' | 'clinical_safety';
 
 export const CHECK_KEYS: CheckKey[] = ['lawful_basis', 'ethics', 'cross_border', 'minimisation', 'consent_match', 'clinical_safety'];
@@ -109,6 +109,7 @@ export const EVENT_LABELS: Record<string, string> = {
   review_resumed: 'Review resumed',
   sent_to_council: 'Sent to the council',
   stopped: 'Stopped by the safety committee',
+  council_decided: 'Council decision',
   withdrawn: 'Withdrawn',
   note: 'Internal note',
 };
@@ -181,6 +182,24 @@ export interface RequestDetail {
     eligible: number;
     byPhc: { phcId: string; name: string; screened: number; eligible: number }[];
   };
+  committee: {
+    eligible: number;
+    needed: number;
+    clears: number;
+    stops: number;
+    recused: number;
+    result: 'clear' | 'stop' | 'pending' | 'no_members';
+    members: {
+      id: string;
+      name: string;
+      decision: CommitteeDecision | null;
+      ground: StopGround | null;
+      reason: string | null;
+      at: string | null;
+      isYou: boolean;
+    }[];
+  };
+  canDecide: boolean;
   actions: ReviewAction[];
   canRecordChecks: boolean;
   minPeople: number;
@@ -190,8 +209,6 @@ export type ActionBody =
   | { action: 'start_review' }
   | { action: 'ask_info'; message: string }
   | { action: 'resume' }
-  | { action: 'send_to_council'; noteToCouncil: string }
-  | { action: 'stop'; ground: StopGround; publicReason: string; internalNote: string }
   | { action: 'withdraw'; note: string }
   | { action: 'note'; note: string };
 
@@ -215,6 +232,21 @@ export function recordCheck(id: string, body: { key: CheckKey; result: CheckResu
 export function runAction(id: string, body: ActionBody) {
   return api<{ status: RequestStatus }>(`/requests/${id}/action`, { method: 'POST', body });
 }
+
+export type DecisionBody =
+  | { decision: 'clear'; reason: string }
+  | { decision: 'stop'; ground: StopGround; reason: string }
+  | { decision: 'recuse'; reason: string };
+
+export function recordDecision(id: string, body: DecisionBody) {
+  return api<{ status: RequestStatus }>(`/requests/${id}/committee`, { method: 'POST', body });
+}
+
+export const DECISION_LABELS: Record<CommitteeDecision, string> = {
+  clear: 'Clear for the council',
+  stop: 'Stop',
+  recuse: 'Stepped back',
+};
 
 export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong. Try again.';

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, Check, CircleAlert, Info, X } from 'lucide-react';
 import { formatDateTime } from '../lib/format';
 import {
@@ -8,6 +9,7 @@ import {
   CHECK_RESULT_LABELS,
   CHECK_RESULTS,
   CHECKS,
+  DECISION_LABELS,
   errorText,
   ETHICS_LABELS,
   EVENT_LABELS,
@@ -16,6 +18,7 @@ import {
   ORG_TYPE_LABELS,
   PURPOSE_LABELS,
   recordCheck,
+  recordDecision,
   runAction,
   STATUS_LABELS,
   STOP_GROUND_LABELS,
@@ -23,13 +26,13 @@ import {
   type CheckKey,
   type CheckRecord,
   type CheckResult,
+  type CommitteeDecision,
   type Flag,
   type RequestDetail,
   type ReviewAction,
   type StopGround,
 } from '../lib/requests';
 import './requests.css';
-import { useQueryClient } from '@tanstack/react-query';
 
 export function RequestDetailPage() {
   const { id = '' } = useParams();
@@ -43,6 +46,7 @@ export function RequestDetailPage() {
       setData(await fetchRequest(id));
       setError(null);
       void queryClient.invalidateQueries({ queryKey: ['request-counts'] });
+      void queryClient.invalidateQueries({ queryKey: ['council-counts'] });
     } catch (err) {
       setError(errorText(err));
     }
@@ -327,8 +331,8 @@ function CheckRow({ requestId, checkKey, flags, latest, canRecord, onSaved }: Ch
 const STATUS_HELP: Record<string, string> = {
   submitted: 'New request. Start the review to record checks.',
   needs_info: 'Waiting for the requester to reply on the Track page. You can resume without a reply.',
-  under_review: 'The safety committee is checking this request.',
-  with_council: 'With the community council. Council voting comes in the next step.',
+  under_review: 'The safety committee is checking this request. It moves on when enough members agree.',
+  with_council: 'With the community council for a vote.',
   approved: 'Approved by the council.',
   declined: 'Declined.',
   withdrawn: 'Withdrawn.',
@@ -336,28 +340,13 @@ const STATUS_HELP: Record<string, string> = {
 };
 
 function ActionsPanel({ data, onDone }: { data: RequestDetail; onDone: () => Promise<void> }) {
-  const [open, setOpen] = useState<ReviewAction | null>(null);
+  const [open, setOpen] = useState<'ask_info' | 'withdraw' | null>(null);
   const [text, setText] = useState('');
-  const [extra, setExtra] = useState('');
-  const [ground, setGround] = useState<StopGround | ''>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const r = data.request;
-  const actions = data.actions.filter((a) => a !== 'note');
-
-  const checksDone = CHECK_KEYS.every((k) => data.checks[k]);
-  const noFails = !CHECK_KEYS.some((k) => data.checks[k]?.result === 'fail');
-  const enoughPeople = data.consentMatch.eligible >= data.minPeople;
-  const ready = checksDone && noFails && enoughPeople;
-
-  function openForm(action: ReviewAction) {
-    setOpen(action);
-    setText('');
-    setExtra('');
-    setGround('');
-    setError(null);
-  }
+  const has = (a: ReviewAction) => data.actions.includes(a);
 
   async function run(body: ActionBody) {
     setBusy(true);
@@ -365,6 +354,7 @@ function ActionsPanel({ data, onDone }: { data: RequestDetail; onDone: () => Pro
     try {
       await runAction(r.id, body);
       setOpen(null);
+      setText('');
       await onDone();
     } catch (err) {
       setError(errorText(err));
@@ -376,44 +366,32 @@ function ActionsPanel({ data, onDone }: { data: RequestDetail; onDone: () => Pro
   function submit(e: FormEvent) {
     e.preventDefault();
     if (open === 'ask_info') void run({ action: 'ask_info', message: text });
-    if (open === 'send_to_council') void run({ action: 'send_to_council', noteToCouncil: text });
     if (open === 'withdraw') void run({ action: 'withdraw', note: text });
-    if (open === 'stop' && ground) void run({ action: 'stop', ground, publicReason: text, internalNote: extra });
   }
 
   return (
     <section className="rq-panel">
       <p>{STATUS_HELP[r.status]}</p>
 
-      {actions.length > 0 && !open && (
+      {!open && (has('start_review') || has('resume') || has('ask_info') || has('withdraw')) && (
         <div className="rq-panel-actions">
-          {actions.includes('start_review') && (
+          {has('start_review') && (
             <button type="button" className="rq-btn primary" disabled={busy} onClick={() => void run({ action: 'start_review' })}>
               Start review
             </button>
           )}
-          {actions.includes('resume') && (
+          {has('resume') && (
             <button type="button" className="rq-btn primary" disabled={busy} onClick={() => void run({ action: 'resume' })}>
               Resume review
             </button>
           )}
-          {actions.includes('send_to_council') && (
-            <button type="button" className="rq-btn primary" onClick={() => openForm('send_to_council')}>
-              Send to the council
-            </button>
-          )}
-          {actions.includes('ask_info') && (
-            <button type="button" className="rq-btn" onClick={() => openForm('ask_info')}>
+          {has('ask_info') && (
+            <button type="button" className="rq-btn" onClick={() => setOpen('ask_info')}>
               Ask the requester for more information
             </button>
           )}
-          {actions.includes('stop') && (
-            <button type="button" className="rq-btn danger" onClick={() => openForm('stop')}>
-              Stop this request
-            </button>
-          )}
-          {actions.includes('withdraw') && (
-            <button type="button" className="rq-btn" onClick={() => openForm('withdraw')}>
+          {has('withdraw') && (
+            <button type="button" className="rq-btn" onClick={() => setOpen('withdraw')}>
               Mark as withdrawn
             </button>
           )}
@@ -422,81 +400,15 @@ function ActionsPanel({ data, onDone }: { data: RequestDetail; onDone: () => Pro
 
       {open && (
         <form className="rq-form" onSubmit={submit}>
-          {open === 'ask_info' && (
-            <label>
-              Message to the requester (they see this on the Track page)
-              <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
-            </label>
-          )}
-
-          {open === 'send_to_council' && (
-            <>
-              <ul className="rq-ready">
-                <ReadyItem ok={checksDone}>Every check recorded</ReadyItem>
-                <ReadyItem ok={noFails}>No failed checks</ReadyItem>
-                <ReadyItem ok={enoughPeople}>
-                  At least {data.minPeople} people agreed ({data.consentMatch.eligible} now)
-                </ReadyItem>
-              </ul>
-              <label>
-                Note to the council (optional, not shown to the requester)
-                <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
-              </label>
-            </>
-          )}
-
-          {open === 'stop' && (
-            <>
-              <p className="rq-small rq-muted">
-                The committee can stop a request only on legal, ethics, data protection or clinical safety grounds. The
-                requester sees the ground and your reason.
-              </p>
-              <label>
-                Ground
-                <select value={ground} onChange={(e) => setGround(e.target.value as StopGround)}>
-                  <option value="">Choose one</option>
-                  {(Object.keys(STOP_GROUND_LABELS) as StopGround[]).map((g) => (
-                    <option key={g} value={g}>
-                      {STOP_GROUND_LABELS[g]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Reason for the requester
-                <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
-              </label>
-              <label>
-                Internal note (optional)
-                <textarea rows={2} value={extra} onChange={(e) => setExtra(e.target.value)} maxLength={2000} />
-              </label>
-            </>
-          )}
-
-          {open === 'withdraw' && (
-            <label>
-              Why was it withdrawn? (internal)
-              <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
-            </label>
-          )}
-
-          {error && <div className="rq-alert">{error}</div>}
-
+          <label>
+            {open === 'ask_info'
+              ? 'Message to the requester (they see this on the Track page)'
+              : 'Why was it withdrawn? (internal)'}
+            <textarea rows={open === 'ask_info' ? 4 : 2} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
+          </label>
           <div className="rq-panel-actions">
-            <button
-              type="submit"
-              className={open === 'stop' ? 'rq-btn danger' : 'rq-btn primary'}
-              disabled={busy || (open === 'send_to_council' && !ready) || (open === 'stop' && !ground)}
-            >
-              {busy
-                ? 'Saving…'
-                : open === 'ask_info'
-                  ? 'Send message'
-                  : open === 'send_to_council'
-                    ? 'Send to the council'
-                    : open === 'stop'
-                      ? 'Stop request'
-                      : 'Mark as withdrawn'}
+            <button type="submit" className="rq-btn primary" disabled={busy}>
+              {busy ? 'Saving…' : open === 'ask_info' ? 'Send message' : 'Mark as withdrawn'}
             </button>
             <button type="button" className="rq-btn" onClick={() => setOpen(null)}>
               Cancel
@@ -505,8 +417,141 @@ function ActionsPanel({ data, onDone }: { data: RequestDetail; onDone: () => Pro
         </form>
       )}
 
-      {!open && error && <div className="rq-alert">{error}</div>}
+      {error && <div className="rq-alert">{error}</div>}
+
+      {(r.status === 'under_review' || data.committee.members.some((m) => m.decision)) && (
+        <CommitteePanel data={data} onDone={onDone} />
+      )}
     </section>
+  );
+}
+
+function CommitteePanel({ data, onDone }: { data: RequestDetail; onDone: () => Promise<void> }) {
+  const [choice, setChoice] = useState<CommitteeDecision | ''>('');
+  const [reason, setReason] = useState('');
+  const [ground, setGround] = useState<StopGround | ''>('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const c = data.committee;
+  const me = c.members.find((m) => m.isYou);
+  const checksDone = CHECK_KEYS.every((k) => data.checks[k]);
+  const noFails = !CHECK_KEYS.some((k) => data.checks[k]?.result === 'fail');
+  const enoughPeople = data.consentMatch.eligible >= data.minPeople;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!choice) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (choice === 'stop') {
+        if (!ground) throw new Error('Choose the ground for stopping');
+        await recordDecision(data.request.id, { decision: 'stop', ground, reason });
+      } else {
+        await recordDecision(data.request.id, { decision: choice, reason });
+      }
+      setChoice('');
+      setReason('');
+      setGround('');
+      await onDone();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="rq-committee">
+      <h2>Committee decision</h2>
+      <p className="rq-small rq-muted">
+        {c.result === 'no_members'
+          ? 'Every committee member has stepped back. Add another safety committee member to decide this request.'
+          : `${c.needed} of ${c.eligible} members must agree to clear or to stop this request. Members with a conflict of interest step back.`}
+      </p>
+      <ul className="rq-members">
+        {c.members.map((m) => (
+          <li key={m.id}>
+            <span>
+              <strong>{m.name}</strong>
+              {m.isYou && <span className="rq-muted"> (you)</span>}
+            </span>
+            <span className={m.decision ? `rq-result rq-decision-${m.decision}` : 'rq-result'}>
+              {m.decision ? DECISION_LABELS[m.decision] : 'Not decided'}
+            </span>
+            {m.reason && (
+              <span className="rq-small rq-muted rq-member-reason">
+                {m.ground ? `${STOP_GROUND_LABELS[m.ground]}: ` : ''}
+                {m.reason}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {data.canDecide && me && (
+        <form className="rq-form" onSubmit={submit}>
+          <div className="rq-pills" role="radiogroup" aria-label="Your decision">
+            {(['clear', 'stop', 'recuse'] as CommitteeDecision[]).map((d) => (
+              <label key={d} className={choice === d ? 'rq-pill selected' : 'rq-pill'}>
+                <input type="radio" name="committee-decision" checked={choice === d} onChange={() => setChoice(d)} />
+                {d === 'recuse' ? 'Step back (conflict of interest)' : DECISION_LABELS[d]}
+              </label>
+            ))}
+          </div>
+
+          {choice === 'clear' && (
+            <ul className="rq-ready">
+              <ReadyItem ok={checksDone}>Every check recorded</ReadyItem>
+              <ReadyItem ok={noFails}>No failed checks</ReadyItem>
+              <ReadyItem ok={enoughPeople}>
+                At least {data.minPeople} people agreed ({data.consentMatch.eligible} now)
+              </ReadyItem>
+            </ul>
+          )}
+
+          {choice === 'stop' && (
+            <label>
+              Ground
+              <select value={ground} onChange={(e) => setGround(e.target.value as StopGround)}>
+                <option value="">Choose one</option>
+                {(Object.keys(STOP_GROUND_LABELS) as StopGround[]).map((g) => (
+                  <option key={g} value={g}>
+                    {STOP_GROUND_LABELS[g]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {choice && (
+            <label>
+              {choice === 'clear'
+                ? 'Note for the council (optional)'
+                : choice === 'stop'
+                  ? 'Reason (the requester sees this if the request is stopped)'
+                  : 'Why you are stepping back'}
+              <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} />
+            </label>
+          )}
+
+          {error && <div className="rq-alert">{error}</div>}
+
+          {choice && (
+            <div>
+              <button
+                type="submit"
+                className={choice === 'stop' ? 'rq-btn danger' : 'rq-btn primary'}
+                disabled={busy || (choice === 'clear' && !(checksDone && noFails && enoughPeople))}
+              >
+                {busy ? 'Saving…' : me.decision ? 'Change my decision' : 'Record my decision'}
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+    </div>
   );
 }
 

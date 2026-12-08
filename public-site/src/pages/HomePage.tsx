@@ -77,7 +77,7 @@ export function HomePage() {
           <div>
             <h2>Who decides</h2>
             <p className="section-lead">
-              Seven of the nine seats belong to the community. Officials check safety, but they don’t vote.
+              Six of the nine seats belong to the community, and nothing is approved without their support. Officials check safety, but they don’t vote.
             </p>
           </div>
           <ul className="council">

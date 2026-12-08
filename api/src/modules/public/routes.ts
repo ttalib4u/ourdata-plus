@@ -240,3 +240,57 @@ publicRouter.post('/requests/reply', trackLimit, async (req: Request, res: Respo
 
   res.json({ status: 'under_review' });
 });
+
+
+/* Every decision, published without anyone's name */
+publicRouter.get('/decisions', async (_req: Request, res: Response) => {
+  const { rows } = await pool.query<{
+    reference: string;
+    title: string;
+    org_name: string;
+    purpose: string;
+    access_type: string;
+    decided_by: 'council' | 'safety_committee';
+    outcome: 'approved' | 'declined' | 'stopped';
+    decided_at: Date;
+    tally: Record<string, unknown> | null;
+    conditions: string | null;
+    summary: string;
+  }>(
+    `SELECT r.reference, r.title, r.org_name, r.purpose, r.access_type,
+            'council' AS decided_by, d.outcome, d.decided_at, d.tally, d.conditions, d.public_summary AS summary
+       FROM governance.council_decisions d
+       JOIN governance.data_requests r ON r.id = d.request_id
+     UNION ALL
+     SELECT r.reference, r.title, r.org_name, r.purpose, r.access_type,
+            'safety_committee', 'stopped', e.created_at, NULL, NULL, e.public_message
+       FROM governance.request_events e
+       JOIN governance.data_requests r ON r.id = e.request_id
+      WHERE e.event = 'stopped'
+     ORDER BY decided_at DESC
+     LIMIT 200`,
+  );
+
+  res.json({
+    decisions: rows.map((d) => ({
+      reference: d.reference,
+      title: d.title,
+      orgName: d.org_name,
+      purpose: d.purpose,
+      accessType: d.access_type,
+      decidedBy: d.decided_by,
+      outcome: d.outcome,
+      decidedAt: d.decided_at,
+      votes: d.tally
+        ? {
+            approved: Number(d.tally.approve) + Number(d.tally.approveWithConditions),
+            declined: Number(d.tally.decline),
+            steppedBack: Number(d.tally.recused),
+            didNotVote: Number(d.tally.notVoted),
+          }
+        : null,
+      conditions: d.conditions,
+      summary: d.summary,
+    })),
+  });
+});
