@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
+import { AccessDelivery } from '../components/AccessDelivery';
 import { formatDateTime } from '../lib/format';
 import {
   fetchGrant,
@@ -65,12 +66,6 @@ export function AccessDetailPage() {
           {g.status === 'revoked' && `Revoked: ${g.endedReason}`}
           {g.status === 'closed' && `Closed: ${g.endedReason}`}
         </p>
-        {g.accessType !== 'aggregate' && (
-          <p className="rq-small rq-muted">
-            Delivery for “{ACCESS_LABELS[g.accessType]}” is added in the next step. The agreement, dates and log already
-            work.
-          </p>
-        )}
       </section>
 
       <div className="rq-grid">
@@ -111,6 +106,7 @@ export function AccessDetailPage() {
 
           {you.canRecordAgreement && <AgreementForm id={g.id} onDone={refresh} />}
           {you.canPreview && <TablesPreview id={g.id} onDone={refresh} />}
+          {g.accessType !== 'aggregate' && g.status !== 'awaiting_agreement' && <AccessDelivery grantId={g.id} onDone={refresh} />}
           {you.canRevoke && <RevokeForm id={g.id} onDone={refresh} />}
         </div>
 

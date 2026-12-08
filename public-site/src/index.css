@@ -297,3 +297,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .access-panel { margin-top: 24px; padding: 20px; border-radius: 14px; background: var(--good-soft); display: grid; gap: 10px; }
 .access-panel h3 { margin: 0; }
 
+.output-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.output-list li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface); }
+.output-list li > div { display: grid; gap: 2px; }
+.deletion-form { display: grid; gap: 12px; padding: 16px; border-radius: 12px; background: var(--surface); }
+.deletion-form h4 { margin: 0; }
+.deletion-form .field { display: grid; gap: 6px; font-weight: 600; margin: 0; }
+

@@ -115,7 +115,7 @@ export function TrackPage() {
             ))}
           </ol>
 
-          {result.access && creds && <AccessPanel access={result.access} creds={creds} />}
+          {result.access && creds && <AccessPanel access={result.access} creds={creds} onChanged={() => load(creds)} />}
 
           {replySent && <p className="hint" style={{ marginTop: 16 }}>Reply sent. The review has resumed.</p>}
 

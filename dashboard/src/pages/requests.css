@@ -119,3 +119,7 @@
 .rq-btn.primary:hover:not(:disabled) { background: var(--indigo-hover, #23307a); border-color: var(--indigo-hover, #23307a); color: #fff; }
 .rq-btn.danger:hover:not(:disabled) { background: rgba(180, 35, 24, 0.08); border-color: #b42318; color: #b42318; }
 
+.rq-output { margin: 0; max-height: 320px; overflow: auto; padding: 12px; border-radius: 10px; background: var(--paper, #f4f5f9); font-size: 0.82rem; white-space: pre; }
+.rq-table-compact { font-size: 0.8rem; }
+.rq-table-compact th, .rq-table-compact td { padding: 4px 8px 4px 0; white-space: nowrap; text-align: left !important; }
+

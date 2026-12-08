@@ -23,6 +23,14 @@ export const LOG_LABELS: Record<string, string> = {
   tables_previewed: 'Tables previewed by staff',
   tables_downloaded: 'Tables downloaded by the requester',
   access_revoked: 'Access revoked',
+  output_uploaded: 'Output uploaded by the data steward',
+  output_viewed: 'Output read by staff',
+  output_released: 'Output checked and released',
+  output_rejected: 'Output checked and rejected',
+  output_downloaded: 'Output downloaded by the requester',
+  extract_previewed: 'Extract previewed by staff',
+  extract_downloaded: 'Extract downloaded by the requester',
+  deletion_confirmed: 'Requester confirmed deletion',
 };
 
 export interface Grant {
@@ -80,4 +88,60 @@ export function recordAgreement(id: string, body: { signedOn: string; signedBy: 
 
 export function revokeGrant(id: string, reason: string) {
   return api<{ grant: Grant }>(`/access/${id}/revoke`, { method: 'POST', body: { reason } });
+}
+
+
+/* ---------- Delivery: checked outputs and extracts ---------- */
+
+export interface Output {
+  id: string;
+  fileName: string;
+  description: string;
+  size: number;
+  status: 'pending_check' | 'released' | 'rejected';
+  uploadedByName: string;
+  uploadedAt: string;
+  checkedByName: string | null;
+  checkedAt: string | null;
+  checkNote: string | null;
+  youUploaded: boolean;
+}
+
+export interface Delivery {
+  accessType: string;
+  outputs: Output[];
+  you: { canUpload: boolean; canCheck: boolean; canPreviewExtract: boolean };
+}
+
+export interface ExtractPreview {
+  columns: string[];
+  rows: (string | number | null)[][];
+  totalRows: number;
+  people: number;
+}
+
+export const OUTPUT_STATUS_LABELS: Record<Output['status'], string> = {
+  pending_check: 'Waiting for a check',
+  released: 'Released',
+  rejected: 'Rejected',
+};
+
+export function fetchDelivery(id: string): Promise<Delivery> {
+  return api<Delivery>(`/access/${id}/delivery`);
+}
+
+export function uploadOutput(id: string, body: { fileName: string; description: string; content: string }) {
+  return api<{ id: string }>(`/access/${id}/outputs`, { method: 'POST', body });
+}
+
+export function readOutput(id: string, outputId: string) {
+  return api<{ fileName: string; content: string }>(`/access/${id}/outputs/${outputId}`);
+}
+
+export function checkOutput(id: string, outputId: string, body: { decision: 'release' | 'reject'; note: string }) {
+  return api<{ ok: true }>(`/access/${id}/outputs/${outputId}/check`, { method: 'POST', body });
+}
+
+export function previewExtract(id: string): Promise<ExtractPreview> {
+  return api<ExtractPreview>(`/access/${id}/extract/preview`);
 }
