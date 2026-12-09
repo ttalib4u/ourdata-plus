@@ -123,3 +123,6 @@
 .rq-table-compact { font-size: 0.8rem; }
 .rq-table-compact th, .rq-table-compact td { padding: 4px 8px 4px 0; white-space: nowrap; text-align: left !important; }
 
+.rq-stat-section { margin-top: 18px; display: grid; gap: 6px; }
+.rq-stat-section h3 { margin: 0; font-size: 0.98rem; }
+

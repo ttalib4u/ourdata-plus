@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowLeft, Check, CircleAlert, Info, X } from 'lucide-re
 import { formatDateTime } from '../lib/format';
 import {
   ACCESS_LABELS,
+  ANALYSIS_LABELS,
   CHECK_KEYS,
   CHECK_RESULT_LABELS,
   CHECK_RESULTS,
@@ -108,6 +109,12 @@ export function RequestDetailPage() {
             <dl className="rq-dl">
               <dt>Access</dt>
               <dd>{ACCESS_LABELS[r.accessType] ?? r.accessType}</dd>
+              {r.data.analyses && r.data.analyses.length > 0 && (
+                <>
+                  <dt>Analyses</dt>
+                  <dd>{r.data.analyses.map((a) => ANALYSIS_LABELS[a] ?? a).join(', ')}</dd>
+                </>
+              )}
               <dt>Questionnaires</dt>
               <dd>{r.data.tools.join(', ')}</dd>
               <dt>Kinds of data</dt>

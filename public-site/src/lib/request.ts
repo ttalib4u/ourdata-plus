@@ -29,10 +29,10 @@ export const ACCESS_TYPES = {
     title: 'Counts only',
     detail: 'Totals and percentages. Any count below 5 is hidden so nobody can be identified. The easiest to approve.',
   },
-  secure_environment: {
-    title: 'Analysis run for you',
+  statistics: {
+    title: 'Approved statistics',
     detail:
-      'You send your analysis plan or code. The OurData+ team runs it on anonymised records, and the safety committee checks the results before you receive them. Records never leave OurData+.',
+      'Choose analyses from a fixed menu, such as averages, comparisons between groups or a regression. The system runs them itself and you receive only the results. No records leave, and any figure about fewer than 5 people is hidden.',
   },
   extract: {
     title: 'Anonymised extract',
@@ -41,7 +41,25 @@ export const ACCESS_TYPES = {
   },
 } as const;
 export type AccessType = keyof typeof ACCESS_TYPES;
+export const ANALYSES = {
+  average_score: { title: 'Average score', detail: 'Average and spread of scores, by the groups you chose (age group, sex, PHC).', needs: 'questionnaire scores' },
+  severity_rates: { title: 'How common each severity level is', detail: 'Percentage at each level, such as mild or moderate, by group.', needs: 'severity level' },
+  group_difference: { title: 'Difference between two groups', detail: 'For example women compared with men, with a 95% confidence interval.', needs: 'scores, and sex or PHC' },
+  monthly_trend: { title: 'Trend by month', detail: 'People screened and average score each month.', needs: 'scores and month of visit' },
+  correlation: { title: 'Link between questionnaires', detail: 'How closely PHQ-9 and GAD-7 scores move together in the same visit.', needs: 'scores and at least two questionnaires' },
+  regression: { title: 'Linear regression', detail: 'Score explained by age group and sex (and PHC, if chosen), each holding the others equal.', needs: 'scores, age group and sex' },
+} as const;
+export type Analysis = keyof typeof ANALYSES;
 
+/** Which kinds of data each analysis needs. The server checks the same rules. */
+export const ANALYSIS_NEEDS: Record<Analysis, { fields: DataField[]; anyOf?: DataField[]; minTools?: number }> = {
+  average_score: { fields: ['scores'] },
+  severity_rates: { fields: ['severity'] },
+  group_difference: { fields: ['scores'], anyOf: ['sex', 'phc'] },
+  monthly_trend: { fields: ['scores', 'visit_month'] },
+  correlation: { fields: ['scores'], minTools: 2 },
+  regression: { fields: ['scores', 'age_band', 'sex'] },
+};
 export const DATA_FIELDS = {
   scores: 'Questionnaire scores',
   severity: 'Severity level (for example mild, moderate)',
@@ -100,6 +118,7 @@ export interface RequestForm {
   accessType: AccessType | '';
   tools: string[];
   fields: DataField[];
+  analyses: Analysis[];
   allPhcs: boolean;
   phcIds: string[];
   periodFrom: string;
@@ -133,6 +152,7 @@ export const EMPTY_FORM: RequestForm = {
   accessType: '',
   tools: [],
   fields: [],
+  analyses: [],
   allPhcs: true,
   phcIds: [],
   periodFrom: '',
@@ -178,6 +198,7 @@ export function toPayload(f: RequestForm) {
       phcIds: f.allPhcs ? [] : f.phcIds,
       periodFrom: f.periodFrom,
       periodTo: f.periodTo,
+      analyses: f.accessType === 'statistics' ? f.analyses : [],
     },
     durationMonths: Number(f.durationMonths),
     benefits: f.benefits,

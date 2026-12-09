@@ -23,11 +23,8 @@ export const LOG_LABELS: Record<string, string> = {
   tables_previewed: 'Tables previewed by staff',
   tables_downloaded: 'Tables downloaded by the requester',
   access_revoked: 'Access revoked',
-  output_uploaded: 'Output uploaded by the data steward',
-  output_viewed: 'Output read by staff',
-  output_released: 'Output checked and released',
-  output_rejected: 'Output checked and rejected',
-  output_downloaded: 'Output downloaded by the requester',
+  statistics_previewed: 'Statistics previewed by staff',
+  statistics_downloaded: 'Statistics downloaded by the requester',
   extract_previewed: 'Extract previewed by staff',
   extract_downloaded: 'Extract downloaded by the requester',
   deletion_confirmed: 'Requester confirmed deletion',
@@ -44,7 +41,7 @@ export interface Grant {
   status: GrantStatus;
   accessType: string;
   purpose: string;
-  scope: { tools: string[]; fields: string[]; phcIds: string[]; periodFrom: string; periodTo: string };
+  scope: { tools: string[]; fields: string[]; phcIds: string[]; periodFrom: string; periodTo: string; analyses?: string[] };
   conditions: string | null;
   durationMonths: number;
   agreement: { signedOn: string; signedBy: string; reference: string } | null;
@@ -91,26 +88,14 @@ export function revokeGrant(id: string, reason: string) {
 }
 
 
-/* ---------- Delivery: checked outputs and extracts ---------- */
+/* ---------- Delivery previews: approved statistics and extracts ---------- */
 
-export interface Output {
-  id: string;
-  fileName: string;
-  description: string;
-  size: number;
-  status: 'pending_check' | 'released' | 'rejected';
-  uploadedByName: string;
-  uploadedAt: string;
-  checkedByName: string | null;
-  checkedAt: string | null;
-  checkNote: string | null;
-  youUploaded: boolean;
-}
-
-export interface Delivery {
-  accessType: string;
-  outputs: Output[];
-  you: { canUpload: boolean; canCheck: boolean; canPreviewExtract: boolean };
+export interface StatisticsSection {
+  analysis: string;
+  title: string;
+  note: string;
+  columns: string[];
+  rows: (string | number | null)[][];
 }
 
 export interface ExtractPreview {
@@ -120,26 +105,8 @@ export interface ExtractPreview {
   people: number;
 }
 
-export const OUTPUT_STATUS_LABELS: Record<Output['status'], string> = {
-  pending_check: 'Waiting for a check',
-  released: 'Released',
-  rejected: 'Rejected',
-};
-
-export function fetchDelivery(id: string): Promise<Delivery> {
-  return api<Delivery>(`/access/${id}/delivery`);
-}
-
-export function uploadOutput(id: string, body: { fileName: string; description: string; content: string }) {
-  return api<{ id: string }>(`/access/${id}/outputs`, { method: 'POST', body });
-}
-
-export function readOutput(id: string, outputId: string) {
-  return api<{ fileName: string; content: string }>(`/access/${id}/outputs/${outputId}`);
-}
-
-export function checkOutput(id: string, outputId: string, body: { decision: 'release' | 'reject'; note: string }) {
-  return api<{ ok: true }>(`/access/${id}/outputs/${outputId}/check`, { method: 'POST', body });
+export async function previewStatistics(id: string): Promise<StatisticsSection[]> {
+  return (await api<{ sections: StatisticsSection[] }>(`/access/${id}/statistics/preview`)).sections;
 }
 
 export function previewExtract(id: string): Promise<ExtractPreview> {

@@ -1,4 +1,4 @@
-/* Requester side of delivery: checked outputs, anonymised extracts, and confirming deletion. */
+/* Requester side of delivery: approved statistics, anonymised extracts, and confirming deletion. */
 import { Router, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ import { audit } from '../../lib/audit.js';
 import { buildExtract, extractToCsv } from '../../lib/delivery.js';
 import { HttpError } from '../../lib/errors.js';
 import { REFERENCE_PATTERN, trackingKeyMatches } from '../../lib/requests.js';
+import { runStatistics, statisticsToCsv } from '../../lib/statistics.js';
 
 export const publicDeliveryRouter = Router();
 
@@ -34,7 +35,7 @@ interface Found {
     status: ReturnType<typeof effectiveStatus>;
     accessType: string;
     purpose: string;
-    scope: GrantScope;
+    scope: GrantScope & { analyses?: string[] };
     endsAt: Date | null;
     conditions: string | null;
   };
@@ -88,41 +89,31 @@ function requireActive(f: Found) {
   if (f.grant.status !== 'active') throw new HttpError(410, 'ended', 'This access has ended');
 }
 
-/* Released outputs (without their content) */
-publicDeliveryRouter.post('/requests/outputs', limit, async (req: Request, res: Response) => {
+/* Download the approved statistics. The system runs every analysis now, from current consent. Logged. */
+publicDeliveryRouter.post('/requests/statistics', limit, async (req: Request, res: Response) => {
   const creds = credsSchema.parse(req.body);
   const f = await findGrant(creds.reference, creds.trackingKey);
-  const { rows } = await pool.query<{ id: string; file_name: string; description: string; checked_at: Date }>(
-    `SELECT id, file_name, description, checked_at FROM governance.access_outputs
-      WHERE grant_id = $1 AND status = 'released' ORDER BY checked_at`,
-    [f.grant.id],
-  );
-  res.json({
-    outputs: rows.map((o) => ({ id: o.id, fileName: o.file_name, description: o.description, releasedAt: o.checked_at })),
-  });
-});
-
-/* Download one released output. Logged. */
-publicDeliveryRouter.post('/requests/outputs/download', limit, async (req: Request, res: Response) => {
-  const input = credsSchema.extend({ outputId: z.string().uuid() }).parse(req.body);
-  const f = await findGrant(input.reference, input.trackingKey);
   requireActive(f);
-  const { rows } = await pool.query<{ file_name: string; content: string }>(
-    `SELECT file_name, content FROM governance.access_outputs WHERE id = $1 AND grant_id = $2 AND status = 'released'`,
-    [input.outputId, f.grant.id],
-  );
-  if (!rows[0]) throw new HttpError(404, 'not_found', 'Output not found');
+  if (f.grant.accessType !== 'statistics') throw new HttpError(409, 'wrong_type', 'This access is not approved statistics');
+
+  const sections = await runStatistics(pool, f.grant.purpose, f.grant.scope);
   await logAccess(pool, req, {
     grantId: f.grant.id,
-    action: 'output_downloaded',
+    action: 'statistics_downloaded',
     actorId: null,
     actorLabel: 'requester',
-    details: { outputId: input.outputId, fileName: rows[0].file_name },
+    details: { analyses: sections.map((s) => s.analysis) },
   });
-  const type = rows[0].file_name.toLowerCase().endsWith('.csv') ? 'text/csv' : 'text/plain';
-  res.setHeader('Content-Type', `${type}; charset=utf-8`);
-  res.setHeader('Content-Disposition', `attachment; filename="${rows[0].file_name.replace(/"/g, '')}"`);
-  res.send(rows[0].content);
+
+  const csv = statisticsToCsv(sections, [
+    `OurData+ approved statistics for ${f.reference}: ${f.title}`,
+    `Generated ${new Date().toISOString()}. Access ends ${f.grant.endsAt?.toISOString().slice(0, 10)}.`,
+    'Only people who agreed to this use are included. Figures about fewer than 5 people are hidden.',
+    ...(f.grant.conditions ? [`Conditions: ${f.grant.conditions.replace(/\s+/g, ' ')}`] : []),
+  ]);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${f.reference}-statistics.csv"`);
+  res.send(csv);
 });
 
 /* Download the anonymised extract. Logged with how many rows and people it held. */

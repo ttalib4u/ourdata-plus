@@ -11,6 +11,7 @@ import {
   fetchCouncilRequest,
   outcomeReason,
   PLAIN_ACCESS,
+  PLAIN_ANALYSES,
   PLAIN_FIELDS,
   PLAIN_PURPOSE,
   SEAT_LABELS,
@@ -97,6 +98,9 @@ export function CouncilRequestPage() {
             <ul className="rq-plain">
               <li>{PLAIN_PURPOSE[r.purpose] ?? r.purpose}{r.commercial ? ', by a business that hopes to make money from it.' : '.'}</li>
               <li>{PLAIN_ACCESS[r.accessType] ?? r.accessType}</li>
+              {r.data.analyses && r.data.analyses.length > 0 && (
+                <li>The analyses: {r.data.analyses.map((a) => PLAIN_ANALYSES[a] ?? a).join('; ')}.</li>
+              )}
               <li>
                 Information about: {r.data.fields.map((f) => PLAIN_FIELDS[f] ?? f).join(', ')}, from the {r.data.tools.join(' and ')}{' '}
                 {r.data.tools.length > 1 ? 'questionnaires' : 'questionnaire'}.

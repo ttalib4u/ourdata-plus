@@ -113,7 +113,7 @@ export function HomePage() {
                 </li>
                 <li>
                   <Check size={18} aria-hidden="true" />
-                  Analysis run for you on anonymised records, with checked results
+                  Approved statistics the system runs itself, such as averages, comparisons and regressions
                 </li>
                 <li>
                   <Check size={18} aria-hidden="true" />

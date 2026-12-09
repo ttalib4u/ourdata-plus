@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { randomCode } from './codes.js';
+import { ANALYSES, ANALYSIS_NEEDS } from './analyses.js';
 
 export const REQUEST_STATUSES = [
   'submitted',
@@ -16,7 +17,7 @@ export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 export const ORG_TYPES = ['university', 'government', 'ngo', 'health_facility', 'company', 'other'] as const;
 export const PURPOSES = ['planning', 'research', 'ai'] as const;
-export const ACCESS_TYPES = ['aggregate', 'secure_environment', 'extract'] as const;
+export const ACCESS_TYPES = ['aggregate', 'statistics', 'extract'] as const;
 export const DATA_FIELDS = ['scores', 'severity', 'item_answers', 'age_band', 'sex', 'phc', 'visit_month'] as const;
 export const ETHICS_STATUSES = ['approved', 'pending', 'not_required'] as const;
 
@@ -48,6 +49,7 @@ export const requestSchema = z
       phcIds: z.array(z.string().uuid()),
       periodFrom: dateString,
       periodTo: dateString,
+      analyses: z.array(z.enum(ANALYSES)).optional().default([]),
     }),
     durationMonths: z.number().int().min(1, 'At least 1 month').max(36, 'At most 36 months'),
     benefits: text(20, 3000, 'Describe what the community would receive, in at least 20 characters'),
@@ -75,12 +77,32 @@ export const requestSchema = z
     if (v.data.periodFrom > v.data.periodTo) {
       ctx.addIssue({ code: 'custom', path: ['data', 'periodFrom'], message: 'The period must start before it ends' });
     }
-    if (v.accessType === 'aggregate' && v.data.fields.includes('item_answers')) {
+    if (v.accessType !== 'extract' && v.data.fields.includes('item_answers')) {
       ctx.addIssue({
         code: 'custom',
         path: ['data', 'fields'],
-        message: 'Answers to individual questions need record-level access, not counts only',
+        message: 'Answers to individual questions are only available in an anonymised extract',
       });
+    }
+    if (v.accessType === 'statistics') {
+      if (v.data.analyses.length === 0) {
+        ctx.addIssue({ code: 'custom', path: ['data', 'analyses'], message: 'Choose at least one analysis' });
+      }
+      for (const a of v.data.analyses) {
+        const need = ANALYSIS_NEEDS[a];
+        const missing = need.fields.filter((f) => !v.data.fields.includes(f as (typeof DATA_FIELDS)[number]));
+        if (missing.length) {
+          ctx.addIssue({ code: 'custom', path: ['data', 'analyses'], message: `“${a}” needs: ${missing.join(', ')}` });
+        }
+        if (need.anyOf && !need.anyOf.some((f) => v.data.fields.includes(f as (typeof DATA_FIELDS)[number]))) {
+          ctx.addIssue({ code: 'custom', path: ['data', 'analyses'], message: `“${a}” needs one of: ${need.anyOf.join(', ')}` });
+        }
+        if (need.minTools && v.data.tools.length < need.minTools) {
+          ctx.addIssue({ code: 'custom', path: ['data', 'analyses'], message: `“${a}” needs at least ${need.minTools} questionnaires` });
+        }
+      }
+    } else if (v.data.analyses.length > 0) {
+      ctx.addIssue({ code: 'custom', path: ['data', 'analyses'], message: 'Analyses are only for approved statistics' });
     }
     if (v.ethics.status !== 'not_required' && !v.ethics.committee) {
       ctx.addIssue({ code: 'custom', path: ['ethics', 'committee'], message: 'Name the ethics committee' });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Download } from 'lucide-react';
 
 export interface AccessInfo {
@@ -16,12 +16,12 @@ interface Creds {
   trackingKey: string;
 }
 
-interface Output {
+/*interface Output {
   id: string;
   fileName: string;
   description: string;
   releasedAt: string;
-}
+}*/
 
 function formatDate(iso: string): string {
   return new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium' }).format(new Date(iso));
@@ -114,8 +114,24 @@ export function AccessPanel({ access, creds, onChanged }: { access: AccessInfo; 
         </>
       )}
 
-      {access.accessType === 'secure_environment' && access.status !== 'awaiting_agreement' && (
-        <Outputs creds={creds} active={active} busy={busy} run={run} />
+      {access.accessType === 'statistics' && active && (
+        <>
+          <p className="hint">
+            The system runs your approved analyses each time you download, using everyone’s current consent choices. Any
+            figure about fewer than 5 people is hidden.
+          </p>
+          <div>
+            <button
+              type="button"
+              className="button primary"
+              disabled={busy !== null}
+              onClick={() => void run('statistics', () => downloadFile('/requests/statistics', creds, `${ref}-statistics.csv`))}
+            >
+              <Download size={18} aria-hidden="true" />
+              {busy === 'statistics' ? 'Running…' : 'Download your statistics (CSV)'}
+            </button>
+          </div>
+        </>
       )}
 
       {access.accessType === 'extract' && active && (
@@ -146,7 +162,7 @@ export function AccessPanel({ access, creds, onChanged }: { access: AccessInfo; 
   );
 }
 
-function Outputs({
+/*function Outputs({
   creds,
   active,
   busy,
@@ -211,7 +227,7 @@ function Outputs({
       )}
     </div>
   );
-}
+}*/
 
 function DeletionForm({ creds, onDone }: { creds: Creds; onDone: () => Promise<void> }) {
   const [open, setOpen] = useState(false);

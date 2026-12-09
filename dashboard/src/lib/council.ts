@@ -30,8 +30,8 @@ export const PLAIN_PURPOSE: Record<string, string> = {
 
 export const PLAIN_ACCESS: Record<string, string> = {
   aggregate: 'Counts and percentages only. No one’s individual answers. Any number below 5 is hidden.',
-  secure_environment:
-    'Their analysis is run for them by the OurData+ team. They never see the records, only results that the safety committee has checked.',
+  statistics:
+    'Only the results of a fixed list of analyses that the system runs itself, such as averages or comparisons between groups. They never see anyone’s records, and any figure about fewer than 5 people is hidden.',
   extract: 'A copy of anonymised records (no names, phone numbers or ID) that they keep under a signed agreement.',
 };
 
@@ -43,6 +43,15 @@ export const PLAIN_FIELDS: Record<string, string> = {
   sex: 'sex',
   phc: 'which health centre',
   visit_month: 'month of the visit',
+};
+
+export const PLAIN_ANALYSES: Record<string, string> = {
+  average_score: 'average scores by group',
+  severity_rates: 'how common each severity level is',
+  group_difference: 'the difference between two groups, such as women and men',
+  monthly_trend: 'how scores change month by month',
+  correlation: 'how closely the two questionnaires’ scores are linked',
+  regression: 'a statistical model of score by age group and sex',
 };
 
 export const CHECK_TITLES: Record<string, string> = {
@@ -115,7 +124,7 @@ export interface CouncilDetail {
     description: string;
     commercial: boolean;
     accessType: string;
-    data: { tools: string[]; fields: string[]; phcIds: string[]; periodFrom: string; periodTo: string };
+    data: { tools: string[]; fields: string[]; phcIds: string[]; periodFrom: string; periodTo: string; analyses?: string[] };
     phcNames: string[];
     durationMonths: number;
     benefits: string;

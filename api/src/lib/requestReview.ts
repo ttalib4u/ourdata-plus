@@ -51,8 +51,8 @@ export function canRecordChecks(roles: readonly string[], status: RequestStatus)
 export interface ReviewableRequest {
   purpose: 'planning' | 'research' | 'ai';
   commercial: boolean;
-  accessType: 'aggregate' | 'secure_environment' | 'extract';
-  data: { tools: string[]; fields: string[]; phcIds: string[]; periodFrom: string; periodTo: string };
+  accessType: 'aggregate' | 'statistics' | 'extract';
+  data: { tools: string[]; fields: string[]; phcIds: string[]; periodFrom: string; periodTo: string; analyses?: string[] };
   durationMonths: number;
   ethics: { status: 'approved' | 'pending' | 'not_required'; committee?: string; reference?: string; expiresOn?: string };
   crossBorder: { leavesNigeria: boolean; destination?: string; safeguards?: string };
@@ -93,8 +93,12 @@ export function computeFlags(r: ReviewableRequest, match: ConsentMatch, today = 
   if (r.accessType === 'extract') {
     add('lawful_basis', 'attention', 'Anonymised extract: the requester would hold a copy. A signed data sharing agreement is needed before release.');
   }
-  if (r.accessType === 'secure_environment') {
-    add('lawful_basis', 'info', 'Analysis run for the requester: records stay in OurData+ and outputs are checked before release.');
+  if (r.accessType === 'statistics') {
+    add(
+      'lawful_basis',
+      'info',
+      `Approved statistics: the system runs ${r.data.analyses?.length ?? 0} chosen analyses itself. No records leave, and any figure about fewer than ${MIN_PEOPLE} people is hidden.`,
+    );
   }
   if (r.commercial) {
     add('lawful_basis', 'attention', 'Commercial project. Check the consent wording covers it, and make sure the council knows.');

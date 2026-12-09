@@ -1,4 +1,4 @@
-/* Delivery for "Analysis run for you" (checked outputs) and "Anonymised extract" (records with new codes). */
+/* Delivery for "Anonymised extract": records with new codes for every request. */
 import { createHmac } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { config } from '../config.js';

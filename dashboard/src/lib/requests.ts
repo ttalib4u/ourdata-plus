@@ -38,8 +38,17 @@ export const PURPOSE_LABELS: Record<string, string> = {
 
 export const ACCESS_LABELS: Record<string, string> = {
   aggregate: 'Counts only',
-  secure_environment: 'Analysis run for them',
+  statistics: 'Approved statistics',
   extract: 'Anonymised extract',
+};
+
+export const ANALYSIS_LABELS: Record<string, string> = {
+  average_score: 'Average score',
+  severity_rates: 'How common each severity level is',
+  group_difference: 'Difference between two groups',
+  monthly_trend: 'Trend by month',
+  correlation: 'Link between questionnaires',
+  regression: 'Linear regression',
 };
 
 export const ORG_TYPE_LABELS: Record<string, string> = {
@@ -156,7 +165,7 @@ export interface RequestDetail {
     description: string;
     commercial: boolean;
     accessType: string;
-    data: { tools: string[]; fields: string[]; phcIds: string[]; periodFrom: string; periodTo: string };
+    data: { tools: string[]; fields: string[]; phcIds: string[]; periodFrom: string; periodTo: string; analyses?: string[] };
     phcNames: string[];
     durationMonths: number;
     benefits: string;

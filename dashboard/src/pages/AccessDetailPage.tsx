@@ -14,7 +14,7 @@ import {
   revokeGrant,
   type GrantDetail,
 } from '../lib/access';
-import { ACCESS_LABELS, FIELD_LABELS, PURPOSE_LABELS } from '../lib/requests';
+import { ACCESS_LABELS, ANALYSIS_LABELS, FIELD_LABELS, PURPOSE_LABELS } from '../lib/requests';
 import './requests.css';
 
 export function AccessDetailPage() {
@@ -76,6 +76,12 @@ export function AccessDetailPage() {
               <dd>{ACCESS_LABELS[g.accessType] ?? g.accessType}</dd>
               <dt>Purpose</dt>
               <dd>{PURPOSE_LABELS[g.purpose] ?? g.purpose}. Only people who agreed to this are included.</dd>
+              {g.scope.analyses && g.scope.analyses.length > 0 && (
+                <>
+                  <dt>Analyses</dt>
+                  <dd>{g.scope.analyses.map((a) => ANALYSIS_LABELS[a] ?? a).join(', ')}</dd>
+                </>
+              )}
               <dt>Questionnaires</dt>
               <dd>{g.scope.tools.join(', ')}</dd>
               <dt>Kinds of data</dt>
@@ -106,7 +112,7 @@ export function AccessDetailPage() {
 
           {you.canRecordAgreement && <AgreementForm id={g.id} onDone={refresh} />}
           {you.canPreview && <TablesPreview id={g.id} onDone={refresh} />}
-          {g.accessType !== 'aggregate' && g.status !== 'awaiting_agreement' && <AccessDelivery grantId={g.id} onDone={refresh} />}
+          {g.accessType !== 'aggregate' && g.status !== 'awaiting_agreement' && <AccessDelivery grantId={g.id} accessType={g.accessType} onDone={refresh} />}
           {you.canRevoke && <RevokeForm id={g.id} onDone={refresh} />}
         </div>
 

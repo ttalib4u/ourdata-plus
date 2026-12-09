@@ -5,6 +5,8 @@ import { Check, CheckList, ChoiceCards, TextInput, YesNoField } from '../compone
 import { api, ApiError, messageFrom } from '../lib/api';
 import {
   ACCESS_TYPES,
+  ANALYSES, 
+  ANALYSIS_NEEDS,
   DATA_FIELDS,
   DECLARATIONS,
   EMPTY_FORM,
@@ -12,6 +14,7 @@ import {
   ORG_TYPES,
   PURPOSES,
   toPayload,
+  type Analysis,
   type DataField,
   type DeclarationKey,
   type EthicsStatus,
@@ -42,8 +45,22 @@ function problemsFor(step: number, f: RequestForm): string[] {
     if (!f.accessType) p.push('Choose how you need to access the data.');
     if (f.tools.length === 0) p.push('Choose at least one questionnaire.');
     if (f.fields.length === 0) p.push('Choose at least one kind of data.');
-    if (f.accessType === 'aggregate' && f.fields.includes('item_answers')) {
-      p.push('Answers to individual questions need record-level access, not counts only.');
+    if (f.accessType && f.accessType !== 'extract' && f.fields.includes('item_answers')) {
+      p.push('Answers to individual questions are only available in an anonymised extract.');
+    }
+    if (f.accessType === 'statistics') {
+      if (f.analyses.length === 0) p.push('Choose at least one analysis.');
+      for (const a of f.analyses) {
+        const need = ANALYSIS_NEEDS[a];
+        const missing = need.fields.filter((x) => !f.fields.includes(x)).map((x) => DATA_FIELDS[x].toLowerCase());
+        if (missing.length) p.push(`“${ANALYSES[a].title}” needs: ${missing.join(', ')}.`);
+        if (need.anyOf && !need.anyOf.some((x) => f.fields.includes(x))) {
+          p.push(`“${ANALYSES[a].title}” needs ${need.anyOf.map((x) => DATA_FIELDS[x].toLowerCase()).join(' or ')}.`);
+        }
+        if (need.minTools && f.tools.length < need.minTools) {
+          p.push(`“${ANALYSES[a].title}” needs at least ${need.minTools} questionnaires.`);
+        }
+      }
     }
     if (!f.allPhcs && f.phcIds.length === 0) p.push('Choose at least one PHC, or all PHCs.');
     if (!f.periodFrom || !f.periodTo) p.push('Give the period the data should cover.');
@@ -267,6 +284,18 @@ export function RequestPage() {
         {step === 2 && (
           <>
             <ChoiceCards legend="How do you need to access the data?" value={form.accessType} options={ACCESS_TYPES} onChange={(v) => set('accessType', v)} />
+            {form.accessType === 'statistics' && (
+              <CheckList legend="Analyses" hint="The system runs only the analyses you choose and approve. Each one needs certain kinds of data, chosen below.">
+                {(Object.keys(ANALYSES) as Analysis[]).map((key) => (
+                  <Check key={key} checked={form.analyses.includes(key)} onChange={(on) => set('analyses', toggle(form.analyses, key, on))}>
+                    <strong>{ANALYSES[key].title}</strong>
+                    <span className="check-detail">
+                      {ANALYSES[key].detail} Needs {ANALYSES[key].needs}.
+                    </span>
+                  </Check>
+                ))}
+              </CheckList>
+            )}
             <CheckList legend="Questionnaires">
               {!options && !optionsError && <p className="hint">Loading…</p>}
               {options?.tools.length === 0 && <p className="hint">No questionnaires are in use yet.</p>}
@@ -407,6 +436,9 @@ export function RequestPage() {
                 {form.tools.join(' and ')}, {form.allPhcs ? 'all PHCs' : `${form.phcIds.length} PHC(s)`}, {form.periodFrom} to {form.periodTo}, for{' '}
                 {form.durationMonths} months.
               </p>
+              {form.accessType === 'statistics' && (
+                <p>Analyses: {form.analyses.map((a) => ANALYSES[a].title.toLowerCase()).join(', ')}.</p>
+              )}
             </section>
             <section>
               <h2>Ethics and law</h2>
