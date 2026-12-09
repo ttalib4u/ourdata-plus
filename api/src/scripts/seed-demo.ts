@@ -18,6 +18,8 @@ import { hashPassword } from '../lib/passwords.js';
 import { generateReference, generateTrackingKey, hashTrackingKey, requestSchema, type RequestInput } from '../lib/requests.js';
 import type { ToolDefinition } from '../lib/screening/definition.js';
 import { storeVisit, type VisitPayload } from '../modules/sync/storeVisit.js';
+import { generateProposalReference } from '../lib/benefits.js';
+import { tallyVotes, type Seat } from '../lib/council.js';
 
 const DEMO_DOMAIN = 'demo.ourdata.test';
 
@@ -554,6 +556,72 @@ async function main() {
       [workerIds],
     );
     console.log(`Follow-ups: ${rowCount} booked for people screened in the last 45 days`);
+  }
+
+  /* Benefit fund: a grant, an anonymous donation, one spending decision already paid out and one still open. Only once. */
+  const { rows: benefitExisting } = await pool.query<{ n: string }>(
+    `SELECT count(*) AS n FROM governance.benefit_income WHERE reference = 'DEMO-GRANT-1'`,
+  );
+  if (Number(benefitExisting[0].n) > 0) {
+    console.log('Benefit fund: demo entries already exist, none added');
+  } else {
+    await withTransaction(async (client) => {
+      const id = (key: string) => setup.staff.ids.get(key)!;
+      const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+      await client.query(
+        `INSERT INTO governance.benefit_income (kind, amount_naira, received_on, source, source_public, reference, note, recorded_by)
+         VALUES ('grant', 400000, $1, 'Demo Health Foundation', true, 'DEMO-GRANT-1', 'Demo grant for the pilot', $3),
+                ('donation', 25000, $2, 'Demo private donor', false, 'DEMO-DON-1', NULL, $3)`,
+        [daysAgo(60), daysAgo(30), id('host.admin')],
+      );
+
+      const seated = STAFF.filter((s) => s.seat).map((s) => ({ id: id(s.key), seat: s.seat as Seat }));
+      const propose = async (title: string, purpose: string, amount: number, phcId: string | null, beneficiary: string | null, by: string) => {
+        const { rows } = await client.query<{ id: string }>(
+          `INSERT INTO governance.benefit_proposals (reference, title, purpose, amount_naira, phc_id, beneficiary, proposed_by, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, now() - interval '20 days') RETURNING id`,
+          [generateProposalReference(), title, purpose, amount, phcId, beneficiary, id(by)],
+        );
+        return rows[0].id;
+      };
+      const vote = (proposalId: string, memberId: string, v: 'approve' | 'decline') =>
+        client.query(
+          `INSERT INTO governance.benefit_votes (proposal_id, member_id, vote, entered_by) VALUES ($1, $2, $3, $2)`,
+          [proposalId, memberId, v],
+        );
+
+      // Decided and paid: transport for referred people, for both PHCs
+      const paid = await propose(
+        'Transport for people referred to hospital',
+        'Bus fares so people referred from either PHC can reach the general hospital for their appointments.',
+        60000,
+        null,
+        'People referred for specialist care',
+        'council.member1',
+      );
+      const ballots = seated.map((m, i) => ({ ...m, vote: (i === 2 ? 'decline' : 'approve') as 'approve' | 'decline' }));
+      for (const b of ballots) await vote(paid, b.id, b.vote);
+      const tally = tallyVotes(seated.length, ballots.map((b) => ({ seat: b.seat, vote: b.vote })));
+      await client.query(
+        `UPDATE governance.benefit_proposals
+            SET status = 'paid', tally = $2, public_summary = $3, decided_by = $4, decided_at = now() - interval '14 days',
+                paid_amount_naira = 58500, paid_on = $5, paid_reference = 'DEMO-OUT-1', paid_note = 'Fares for 39 trips', paid_by = $6
+          WHERE id = $1`,
+        [paid, tally, 'Approved to pay bus fares for referred people for three months.', id('head.b'), daysAgo(10), id('host.admin')],
+      );
+
+      // Still being voted on: training at PHC A, so PHC A's facility head does not vote
+      const open = await propose(
+        'Mental health first aid training',
+        'Two days of mental health first aid training for 12 community volunteers who work with Demo PHC A.',
+        120000,
+        setup.phcs[0].id,
+        'Community volunteers',
+        'council.youth1',
+      );
+      for (const key of ['council.youth1', 'council.lived1', 'head.b']) await vote(open, id(key), 'approve');
+    });
+    console.log('Benefit fund: a grant, a donation, one paid decision and one open proposal added');
   }
 
   /* Fresh requests every run */

@@ -46,6 +46,10 @@ export const COUNCIL_ROLES: Role[] = ['council_member', 'facility_head', 'host_a
 
 export const SEAT_ADMIN_ROLES: Role[] = ['host_admin', 'system_admin'];
 
+export const BENEFIT_ROLES: Role[] = ['council_member', 'facility_head', 'host_admin', 'system_admin'];
+
+export const BENEFIT_ADMIN_ROLES: Role[] = ['host_admin', 'system_admin'];
+
 export const ACCESS_ROLES: Role[] = ['system_admin', 'host_admin', 'safety_committee'];
 
 

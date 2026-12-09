@@ -131,3 +131,13 @@
 .rq-form label.rq-tick { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; }
 .rq-form label.rq-tick input { width: auto; margin-top: 3px; }
 
+
+/* Benefit fund */
+.bf-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.bf-tile { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.bf-tile strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.bf-tile-main { border-color: var(--indigo); background: var(--indigo-soft); }
+.bf-tile-main strong { color: var(--indigo); }
+.bf-amount { font-weight: 600; color: var(--muted); font-size: 0.95rem; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.bf-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+

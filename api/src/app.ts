@@ -22,6 +22,8 @@ import { publicDeliveryRouter } from './modules/public/delivery.js';
 import { publicStatisticsRouter } from './modules/public/statistics.js';
 import { syncFollowUpsRouter } from './modules/sync/followUps.js';
 import { followUpsRouter } from './modules/follow-ups/routes.js';
+import { benefitsRouter } from './modules/benefits/routes.js';
+import { publicBenefitsRouter } from './modules/public/benefits.js';
 
 export function createApp() {
   const app = express();
@@ -56,6 +58,8 @@ export function createApp() {
   api.use('/sync', syncRouter);
   api.use('/sync', syncFollowUpsRouter);
   api.use('/follow-ups', followUpsRouter);
+  api.use('/benefits', benefitsRouter);
+  api.use('/public', publicBenefitsRouter);
   api.use('/reports', reportsRouter);
   api.use('/referrals', referralsRouter);
   api.use('/public', publicRouter);

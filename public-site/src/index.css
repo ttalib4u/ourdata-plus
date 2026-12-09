@@ -333,3 +333,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .plain-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 @media (max-width: 600px) { .bars li { grid-template-columns: 100px 1fr 80px; } }
 
+
+/* Benefit ledger */
+.ledger-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 28px; }
+.ledger-tile { display: grid; gap: 6px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; }
+.ledger-tile span { color: var(--muted); font-size: 0.92rem; }
+.ledger-tile strong { font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+.ledger-tile.main { border-color: var(--indigo); background: var(--indigo-soft); }
+.ledger-tile.main strong { color: var(--indigo); }
+.ledger-amount { color: var(--muted); font-weight: 600; font-size: 1rem; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.stats-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+

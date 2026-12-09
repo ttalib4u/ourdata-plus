@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
-import { ACCESS_ROLES, COUNCIL_ROLES, FOLLOW_UP_ROLES, REFERRAL_ROLES, REPORT_ROLES, REQUEST_ROLES, TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
+import { BENEFIT_ROLES, ACCESS_ROLES, COUNCIL_ROLES, FOLLOW_UP_ROLES, REFERRAL_ROLES, REPORT_ROLES, REQUEST_ROLES, TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
 import { ActivityPage } from './pages/ActivityPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ConsentPage } from './pages/ConsentPage';
@@ -21,6 +21,8 @@ import { CouncilPage } from './pages/CouncilPage';
 import { CouncilRequestPage } from './pages/CouncilRequestPage';
 import { AccessPage } from './pages/AccessPage';
 import { AccessDetailPage } from './pages/AccessDetailPage';
+import { BenefitsPage } from './pages/BenefitsPage';
+import { BenefitProposalPage } from './pages/BenefitProposalPage';
 
 export default function App() {
   return (
@@ -111,6 +113,22 @@ export default function App() {
           element={
             <RequireAuth roles={ACCESS_ROLES}>
               <AccessDetailPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="benefits"
+          element={
+            <RequireAuth roles={BENEFIT_ROLES}>
+              <BenefitsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="benefits/:id"
+          element={
+            <RequireAuth roles={BENEFIT_ROLES}>
+              <BenefitProposalPage />
             </RequireAuth>
           }
         />

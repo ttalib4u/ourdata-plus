@@ -275,6 +275,12 @@ accessRouter.post('/:id/payment', requireRole(...ACCESS_ADMIN_ROLES), async (req
       id,
       { ...input, recordedBy: user.id },
     ]);
+    // The fee goes into the community's benefit fund
+    await client.query(
+      `INSERT INTO governance.benefit_income (kind, amount_naira, received_on, source, reference, grant_id, recorded_by)
+       VALUES ('access_fee', $1, $2, $3, $4, $5, $6)`,
+      [input.amountNaira, input.paidOn, g.org_name, g.reference, id, user.id],
+    );
     await logAccess(client, req, {
       grantId: id,
       action: 'payment_recorded',

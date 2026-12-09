@@ -24,6 +24,7 @@ export function Layout() {
           </NavLink>
           <NavLink to="/statistics">Statistics</NavLink>
           <NavLink to="/decisions">Decisions</NavLink>
+          <NavLink to="/benefits">Benefits</NavLink>
           <NavLink to="/track">Track a request</NavLink>
           <NavLink to="/request" className="nav-cta">
             Request data

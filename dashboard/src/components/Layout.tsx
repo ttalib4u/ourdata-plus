@@ -6,6 +6,7 @@ import {
   CalendarClock,
   ClipboardList,
   FileText,
+  HandCoins,
   Home,
   Inbox,
   KeyRound,
@@ -22,11 +23,13 @@ import { api } from '../api/client';
 import { useAuth } from '../auth/useAuth';
 import { initialsOf } from '../lib/format';
 import type { ReferralCounts } from '../lib/referrals';
+import { fetchBenefitCounts } from '../lib/benefits';
 import { fetchCouncilCounts } from '../lib/council';
 import { fetchFollowUpCounts } from '../lib/followUps';
 import { fetchRequestCounts } from '../lib/requests';
 import {
   ACCESS_ROLES,
+  BENEFIT_ROLES,
   COUNCIL_ROLES,
   FOLLOW_UP_ROLES,
   REFERRAL_ROLES,
@@ -51,6 +54,7 @@ export function Layout() {
   const canSeeRequests = !!user?.roles.some((r) => REQUEST_ROLES.includes(r));
   const canSeeCouncil = !!user?.roles.some((r) => COUNCIL_ROLES.includes(r));
   const canSeeAccess = !!user?.roles.some((r) => ACCESS_ROLES.includes(r));
+  const canSeeBenefits = !!user?.roles.some((r) => BENEFIT_ROLES.includes(r));
   const primaryRole = user?.roles[0] ? ROLE_LABELS[user.roles[0]] : '';
 
   const counts = useQuery({
@@ -89,6 +93,17 @@ export function Layout() {
   const councilBadge = user?.roles.includes('council_member')
     ? (councilCounts.data?.waitingForYou ?? 0)
     : (councilCounts.data?.open ?? 0);
+
+  const benefitCounts = useQuery({
+    queryKey: ['benefit-counts'],
+    queryFn: fetchBenefitCounts,
+    enabled: canSeeBenefits,
+    refetchInterval: 60_000,
+  });
+  // Members see proposals still needing their vote; the host admin also sees approved spending to pay out.
+  const benefitBadge =
+    (user?.roles.includes('council_member') ? (benefitCounts.data?.waitingForYou ?? 0) : (benefitCounts.data?.open ?? 0)) +
+    (benefitCounts.data?.toPayOut ?? 0);
 
   return (
     <div className={menuOpen ? 'shell menu-open' : 'shell'}>
@@ -164,6 +179,17 @@ export function Layout() {
               {councilBadge > 0 && (
                 <span className="nav-count" aria-label={`${councilBadge} waiting for a vote`}>
                   {councilBadge}
+                </span>
+              )}
+            </NavLink>
+          )}
+          {canSeeBenefits && (
+            <NavLink to="/benefits" onClick={close}>
+              <HandCoins size={18} aria-hidden="true" />
+              Benefit fund
+              {benefitBadge > 0 && (
+                <span className="nav-count" aria-label={`${benefitBadge} need your attention`}>
+                  {benefitBadge}
                 </span>
               )}
             </NavLink>
