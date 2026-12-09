@@ -20,6 +20,8 @@ import { accessRouter } from './modules/access/routes.js';
 import { accessDeliveryRouter } from './modules/access/delivery.js';
 import { publicDeliveryRouter } from './modules/public/delivery.js';
 import { publicStatisticsRouter } from './modules/public/statistics.js';
+import { syncFollowUpsRouter } from './modules/sync/followUps.js';
+import { followUpsRouter } from './modules/follow-ups/routes.js';
 
 export function createApp() {
   const app = express();
@@ -52,6 +54,8 @@ export function createApp() {
   api.use('/devices', devicesRouter);
   api.use('/consent', consentRouter);
   api.use('/sync', syncRouter);
+  api.use('/sync', syncFollowUpsRouter);
+  api.use('/follow-ups', followUpsRouter);
   api.use('/reports', reportsRouter);
   api.use('/referrals', referralsRouter);
   api.use('/public', publicRouter);

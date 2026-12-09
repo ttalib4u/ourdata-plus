@@ -195,7 +195,7 @@ export function ScreeningFlow({ visit, language, reference, save, onClose, onFin
   } else if (!screening.current) {
     /* All results together */
     const finish = async () => {
-      if (await commit({ ...visit, step: 'sharing', screenedAt: new Date().toISOString() })) onFinished();
+      if (await commit({ ...visit, step: 'followUp', screenedAt: new Date().toISOString() })) onFinished();
     };
 
     body = (

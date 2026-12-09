@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
-import { ACCESS_ROLES, COUNCIL_ROLES, REFERRAL_ROLES, REPORT_ROLES, REQUEST_ROLES, TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
+import { ACCESS_ROLES, COUNCIL_ROLES, FOLLOW_UP_ROLES, REFERRAL_ROLES, REPORT_ROLES, REQUEST_ROLES, TOOL_ROLES, USER_ADMIN_ROLES } from './lib/roles';
 import { ActivityPage } from './pages/ActivityPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { ConsentPage } from './pages/ConsentPage';
@@ -11,6 +11,7 @@ import { LocationsPage } from './pages/LocationsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ReferralDetailPage } from './pages/ReferralDetailPage';
 import { ReferralsPage } from './pages/ReferralsPage';
+import { FollowUpsPage } from './pages/FollowUpsPage';
 import { ToolsPage } from './pages/ToolsPage';
 import { ToolVersionPage } from './pages/ToolVersionPage';
 import { UsersPage } from './pages/UsersPage';
@@ -54,6 +55,14 @@ export default function App() {
           element={
             <RequireAuth roles={REFERRAL_ROLES}>
               <ReferralDetailPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="follow-ups"
+          element={
+            <RequireAuth roles={FOLLOW_UP_ROLES}>
+              <FollowUpsPage />
             </RequireAuth>
           }
         />

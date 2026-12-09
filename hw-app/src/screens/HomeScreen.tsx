@@ -11,9 +11,11 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { FollowUpsCard } from '../components/FollowUpsCard';
 import { SignInAgain } from '../components/SignInAgain';
 import { Logo } from '../components/ui';
 import type { DeviceInfo } from '../lib/db';
+import type { DueFollowUp } from '../lib/followUps';
 import { fetchHistory, type HistorySummary } from '../lib/history';
 import { useOnline } from '../lib/hooks';
 import { missingForVisits } from '../lib/reference';
@@ -29,6 +31,7 @@ interface Props {
   onStartVisit: () => void;
   onOpenVisit: (visit: Visit) => void;
   onOpenHistory: () => void;
+  onStartFollowUp: (followUp: DueFollowUp) => void;
 }
 
 function greeting(): string {
@@ -42,7 +45,16 @@ function formatTime(iso: string): string {
   return new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
-export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, onOpenVisit, onOpenHistory }: Props) {
+export function HomeScreen({
+  device,
+  dataKey,
+  onLock,
+  onRevoked,
+  onStartVisit,
+  onOpenVisit,
+  onOpenHistory,
+  onStartFollowUp,
+}: Props) {
   const online = useOnline();
   const { reference, sync, update } = useReference(device.deviceId, onRevoked);
   const [visits, setVisits] = useState<Visit[]>([]);
@@ -56,7 +68,14 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
     reloadVisits();
   }, [reloadVisits]);
 
-  const { state: uploadState, upload } = useUpload(device, dataKey, onRevoked, reloadVisits);
+  // After each upload the follow-up list is downloaded again, so people just seen drop off it.
+  const [uploads, setUploads] = useState(0);
+  const afterUpload = useCallback(() => {
+    reloadVisits();
+    setUploads((n) => n + 1);
+  }, [reloadVisits]);
+
+  const { state: uploadState, upload } = useUpload(device, dataKey, onRevoked, afterUpload);
 
   // Counts of uploaded visits for this account. Counts only; nothing personal is kept.
   const loadHistorySummary = useCallback(async () => {
@@ -142,6 +161,15 @@ export function HomeScreen({ device, dataKey, onLock, onRevoked, onStartVisit, o
           </span>
           <ChevronRight size={20} aria-hidden="true" className="action-arrow" />
         </button>
+
+        <FollowUpsCard
+          device={device}
+          dataKey={dataKey}
+          startedIds={visits.map((v) => v.returning?.followUpId).filter((id): id is string => !!id)}
+          refreshKey={uploads}
+          ready={ready}
+          onStart={onStartFollowUp}
+        />
 
         {unfinished.length > 0 && (
           <section className="card">

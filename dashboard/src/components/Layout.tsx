@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
+  CalendarClock,
   ClipboardList,
   FileText,
   Home,
@@ -22,10 +23,12 @@ import { useAuth } from '../auth/useAuth';
 import { initialsOf } from '../lib/format';
 import type { ReferralCounts } from '../lib/referrals';
 import { fetchCouncilCounts } from '../lib/council';
+import { fetchFollowUpCounts } from '../lib/followUps';
 import { fetchRequestCounts } from '../lib/requests';
 import {
   ACCESS_ROLES,
   COUNCIL_ROLES,
+  FOLLOW_UP_ROLES,
   REFERRAL_ROLES,
   REPORT_ROLES,
   REQUEST_ROLES,
@@ -44,6 +47,7 @@ export function Layout() {
   const canSeeTools = !!user?.roles.some((r) => TOOL_ROLES.includes(r));
   const canSeeActivity = !!user?.roles.some((r) => REPORT_ROLES.includes(r));
   const canSeeReferrals = !!user?.roles.some((r) => REFERRAL_ROLES.includes(r));
+  const canSeeFollowUps = !!user?.roles.some((r) => FOLLOW_UP_ROLES.includes(r));
   const canSeeRequests = !!user?.roles.some((r) => REQUEST_ROLES.includes(r));
   const canSeeCouncil = !!user?.roles.some((r) => COUNCIL_ROLES.includes(r));
   const canSeeAccess = !!user?.roles.some((r) => ACCESS_ROLES.includes(r));
@@ -57,6 +61,15 @@ export function Layout() {
   });
   const active = counts.data ? counts.data.urgentActive + counts.data.highActive : 0;
   const hasUrgent = (counts.data?.urgentActive ?? 0) > 0;
+
+  const followUpCounts = useQuery({
+    queryKey: ['follow-up-counts'],
+    queryFn: fetchFollowUpCounts,
+    enabled: canSeeFollowUps,
+    refetchInterval: 60_000,
+  });
+  const followUpsDue = followUpCounts.data ? followUpCounts.data.dueToday + followUpCounts.data.overdue : 0;
+  const followUpsOverdue = (followUpCounts.data?.overdue ?? 0) > 0;
 
   const requestCounts = useQuery({
     queryKey: ['request-counts'],
@@ -115,6 +128,20 @@ export function Layout() {
                   aria-label={`${active} need action${hasUrgent ? ', including urgent' : ''}`}
                 >
                   {active}
+                </span>
+              )}
+            </NavLink>
+          )}
+          {canSeeFollowUps && (
+            <NavLink to="/follow-ups" onClick={close}>
+              <CalendarClock size={18} aria-hidden="true" />
+              Follow-ups
+              {followUpsDue > 0 && (
+                <span
+                  className={followUpsOverdue ? 'nav-count urgent' : 'nav-count'}
+                  aria-label={`${followUpsDue} due${followUpsOverdue ? ', including overdue' : ''}`}
+                >
+                  {followUpsDue}
                 </span>
               )}
             </NavLink>

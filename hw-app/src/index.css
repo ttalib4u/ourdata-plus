@@ -586,3 +586,52 @@ button.block svg { vertical-align: -3px; margin-right: 6px; }
 }
 .referral-tag.urgent { background: var(--danger-soft); color: var(--danger); }
 
+
+/* Follow-ups */
+.visit-actions a.button { flex: 1; }
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+.visit-actions button svg { vertical-align: -3px; margin-right: 6px; }
+.visit-list li .due-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  vertical-align: 2px;
+  background: var(--paper);
+  color: var(--muted);
+}
+.visit-list li .due-tag.today { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.visit-list li .due-tag.late { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.follow-up-updated { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 0 0 !important; }
+.follow-up-updated .link-button { min-height: 32px; padding: 4px 6px; display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; }
+.returning-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  background: var(--indigo-soft);
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.returning-note svg { flex: none; margin-top: 2px; color: var(--indigo); }
+.receipt-label svg { vertical-align: -3px; }
+.receipt-code.follow-up-date { font-size: 1.35rem; letter-spacing: 0; }
+

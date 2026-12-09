@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Ban, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Ban, CalendarCheck, CheckCircle2, RotateCcw, ShieldCheck } from 'lucide-react';
 import { Frame, YesNo } from '../components/flow';
 import { ErrorBox, Field } from '../components/ui';
 import { LANGUAGE_NAMES, textIn, type ConsentContent, type Language, type LocalText } from '../lib/content';
 import type { DeviceInfo } from '../lib/db';
+import { formatDay, type DueFollowUp } from '../lib/followUps';
 import { getReference, type ReferenceData } from '../lib/reference';
 import {
   ageOn,
@@ -17,8 +18,10 @@ import {
   type ConsentAnswer,
   type ConsentMethod,
   type IdType,
+  type Returning,
   type Visit,
 } from '../lib/visits';
+import { FollowUpStep } from './FollowUpStep';
 import { ScreeningFlow } from './ScreeningFlow';
 import { SharingFlow } from './SharingFlow';
 
@@ -32,6 +35,7 @@ type Step =
   | 'identity'
   | 'review'
   | 'screening'
+  | 'followUp'
   | 'sharing'
   | 'done';
 
@@ -54,10 +58,16 @@ interface Props {
   device: DeviceInfo;
   dataKey: CryptoKey;
   existing?: Visit;
+  /** Set when the visit is started from someone's follow-up: their details are pre-filled for checking. */
+  followUp?: DueFollowUp;
   onClose: () => void;
 }
 
-export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
+function shortDate(iso: string): string {
+  return new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
+}
+
+export function VisitFlow({ device, dataKey, existing, followUp, onClose }: Props) {
   const [reference, setReference] = useState<ReferenceData | null | undefined>(undefined);
   const [visit, setVisit] = useState<Visit | null>(existing ?? null);
   const [step, setStep] = useState<Step>(initialStep(existing));
@@ -66,15 +76,29 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
 
   const [language, setLanguage] = useState<Language>(existing?.language ?? 'en');
   const [method, setMethod] = useState<ConsentMethod | null>(existing?.consentMethod ?? null);
-  const [dob, setDob] = useState(existing?.person.dateOfBirth ?? '');
-  const [dobEstimated, setDobEstimated] = useState(existing?.person.dobEstimated ?? false);
-  const [firstName, setFirstName] = useState(existing?.person.firstName ?? '');
-  const [middleName, setMiddleName] = useState(existing?.person.middleName ?? '');
-  const [lastName, setLastName] = useState(existing?.person.lastName ?? '');
-  const [sex, setSex] = useState<'female' | 'male' | ''>(existing?.person.sex ?? '');
+  const known = followUp?.person;
+  const [dob, setDob] = useState(existing?.person.dateOfBirth ?? known?.dateOfBirth ?? '');
+  const [dobEstimated, setDobEstimated] = useState(existing?.person.dobEstimated ?? known?.dobEstimated ?? false);
+  const [firstName, setFirstName] = useState(existing?.person.firstName ?? known?.firstName ?? '');
+  const [middleName, setMiddleName] = useState(existing?.person.middleName ?? known?.middleName ?? '');
+  const [lastName, setLastName] = useState(existing?.person.lastName ?? known?.lastName ?? '');
+  const [sex, setSex] = useState<'female' | 'male' | ''>(existing?.person.sex ?? known?.sex ?? '');
   const [phone, setPhone] = useState(existing?.person.phone ?? '');
   const [address, setAddress] = useState(existing?.person.address ?? '');
-  const [community, setCommunity] = useState(existing?.person.community ?? '');
+  const [community, setCommunity] = useState(existing?.person.community ?? known?.community ?? '');
+
+  // A returning person: the visit joins their earlier record when it uploads.
+  const returning: Returning | undefined =
+    existing?.returning ??
+    (followUp
+      ? {
+          followUpId: followUp.id,
+          personCode: followUp.personCode,
+          name: [followUp.person.firstName, followUp.person.lastName].filter(Boolean).join(' '),
+          hasPhone: followUp.hasPhone,
+          lastVisitAt: followUp.lastVisitAt,
+        }
+      : undefined);
   const [idType, setIdType] = useState<IdType>(existing?.identity?.type ?? 'nin');
   const [idNumber, setIdNumber] = useState(existing?.identity?.number ?? '');
 
@@ -143,7 +167,7 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
     };
     return (
       <Frame
-        title="New visit"
+        title={returning ? 'Follow-up visit' : 'New visit'}
         progress={progressOf(step)}
         onClose={leave}
         footer={
@@ -153,6 +177,15 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
         }
       >
         <form id="start-form" onSubmit={submit}>
+          {returning && (
+            <div className="returning-note">
+              <RotateCcw size={18} aria-hidden="true" />
+              <span>
+                <strong>{returning.name}</strong>, last seen {shortDate(returning.lastVisitAt)}. Check their date of birth
+                and details with them; this visit joins their earlier record.
+              </span>
+            </div>
+          )}
           {consent.languages.length > 1 && (
             <fieldset className="choice-group">
               <legend>Language for this visit</legend>
@@ -210,6 +243,7 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
         dateOfBirth: dob,
         dobEstimated,
         careConsent: answer('yes'),
+        returning,
       });
       void persist(created, 'details');
     };
@@ -329,11 +363,21 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
             inputMode="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            hint="Used to send their consent receipt by SMS."
+            hint={
+              returning?.hasPhone
+                ? 'Leave blank to keep the number we already have. Enter it to send their receipt by SMS.'
+                : 'Used to send their consent receipt by SMS.'
+            }
             autoComplete="off"
           />
           <Field label="Community where they live" value={community} onChange={(e) => setCommunity(e.target.value)} autoComplete="off" />
-          <Field label="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" />
+          <Field
+            label="Address (optional)"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            hint={returning ? 'Leave blank to keep the address we already have.' : undefined}
+            autoComplete="off"
+          />
         </form>
       </Frame>
     );
@@ -461,7 +505,7 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
             <dt>Sex</dt>
             <dd>{p.sex === 'female' ? 'Female' : 'Male'}</dd>
             <dt>Phone</dt>
-            <dd>{p.phone || 'Not given'}</dd>
+            <dd>{p.phone || (visit.returning?.hasPhone ? 'Keep the one we have' : 'Not given')}</dd>
             <dt>Community</dt>
             <dd>{p.community || 'Not given'}</dd>
           </dl>
@@ -501,12 +545,17 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
         reference={reference}
         save={saveOnly}
         onClose={leave}
-        onFinished={() => setStep('sharing')}
+        onFinished={() => setStep('followUp')}
       />
     );
   }
 
-  /* 7. Sharing choices */
+  /* 7. Follow-up booking */
+  if (step === 'followUp') {
+    return <FollowUpStep visit={visit} save={saveOnly} onClose={leave} onFinished={() => setStep('sharing')} />;
+  }
+
+  /* 8. Sharing choices */
   if (step === 'sharing') {
     return (
       <SharingFlow
@@ -538,9 +587,20 @@ export function VisitFlow({ device, dataKey, existing, onClose }: Props) {
           <p>
             {visit.receiptSms === 'queued'
               ? `An SMS with this code and their choices goes to ${visit.person.phone} when this phone syncs.`
-              : 'No phone number was given. Write this code down for them if they would like it.'}{' '}
+              : visit.returning?.hasPhone
+                ? 'No SMS this time, because their number wasn’t entered again. Write this code down for them if they would like it.'
+                : 'No phone number was given. Write this code down for them if they would like it.'}{' '}
             They can use it to check or change their choices later.
           </p>
+        </section>
+      )}
+      {visit.followUp && (
+        <section className="receipt">
+          <span className="receipt-label">
+            <CalendarCheck size={16} aria-hidden="true" /> Follow-up visit
+          </span>
+          <strong className="receipt-code follow-up-date">{formatDay(visit.followUp.dueOn)}</strong>
+          <p>Tell them this date, and write it on their card. It appears on your follow-up list when it’s near.</p>
         </section>
       )}
       {visit.referral && <p className="lead warn-text">Make sure the referral is followed up today.</p>}

@@ -12,7 +12,7 @@ export const ID_TYPES = {
 } as const;
 export type IdType = keyof typeof ID_TYPES;
 
-export type VisitStep = 'details' | 'kadchma' | 'identity' | 'review' | 'screening' | 'sharing' | 'done';
+export type VisitStep = 'details' | 'kadchma' | 'identity' | 'review' | 'screening' | 'followUp' | 'sharing' | 'done';
 
 export const STEP_LABELS: Record<VisitStep, string> = {
   details: 'personal details',
@@ -20,6 +20,7 @@ export const STEP_LABELS: Record<VisitStep, string> = {
   identity: 'ID details',
   review: 'review',
   screening: 'screening',
+  followUp: 'follow-up',
   sharing: 'sharing choices',
   done: 'finished',
 };
@@ -101,6 +102,23 @@ export interface Consents {
   ai?: ConsentAnswer;
 }
 
+/** The next visit booked at the end of this one. */
+export interface PlannedFollowUp {
+  localId: string;
+  dueOn: string;
+  reason: 'urgent_referral' | 'high_referral' | 'moderate' | 'mild' | 'worker_choice';
+  note?: string;
+}
+
+/** Set when the visit was started from a follow-up: it joins the person's earlier record. */
+export interface Returning {
+  followUpId: string;
+  personCode: string;
+  name: string;
+  hasPhone: boolean;
+  lastVisitAt: string;
+}
+
 export interface Visit {
   localId: string;
   createdAt: string;
@@ -122,6 +140,9 @@ export interface Visit {
   referral?: Referral;
   receiptCode?: string;
   receiptSms?: 'queued' | 'none';
+  returning?: Returning;
+  /** null means the health worker decided no follow-up was needed. */
+  followUp?: PlannedFollowUp | null;
 }
 
 export function ageOn(dateOfBirth: string, today = new Date()): number {
@@ -174,6 +195,7 @@ export function newVisit(args: {
   dateOfBirth: string;
   dobEstimated: boolean;
   careConsent: ConsentAnswer;
+  returning?: Returning;
 }): Visit {
   const now = new Date().toISOString();
   return {
@@ -199,6 +221,7 @@ export function newVisit(args: {
       community: '',
     },
     consents: { care: args.careConsent },
+    ...(args.returning ? { returning: args.returning } : {}),
   };
 }
 

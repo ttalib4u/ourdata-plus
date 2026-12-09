@@ -5,6 +5,7 @@ import { audit } from '../../lib/audit.js';
 import { generatePersonCode, generateReceiptCode, RECEIPT_CODE_PATTERN } from '../../lib/codes.js';
 import { ageOn } from '../../lib/dates.js';
 import { encryptText } from '../../lib/encryption.js';
+import { dueDateProblem, FOLLOW_UP_REASONS, lagosDate } from '../../lib/followUps.js';
 import { idNumberHash } from '../../lib/identity.js';
 import { LANGUAGES, type ToolDefinition } from '../../lib/screening/definition.js';
 import { evaluate } from '../../lib/screening/engine.js';
@@ -66,6 +67,17 @@ export const visitPayloadSchema = z.object({
   referral: z.object({ level: z.enum(['urgent', 'high']), createdAt: iso }).optional(),
   receiptCode: z.string().regex(RECEIPT_CODE_PATTERN).optional(),
   receiptSms: z.enum(['queued', 'none']).optional(),
+  // Set when the visit was started from a scheduled follow-up: it joins that person's record.
+  returning: z.object({ followUpId: z.string().uuid() }).optional(),
+  // The next follow-up the health worker booked, if any.
+  followUp: z
+    .object({
+      localId: z.string().uuid(),
+      dueOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      reason: z.enum(FOLLOW_UP_REASONS),
+      note: z.string().trim().max(500).optional(),
+    })
+    .optional(),
 });
 
 export type VisitPayload = z.infer<typeof visitPayloadSchema>;
@@ -121,14 +133,34 @@ export async function storeVisit(
   const kadchma = v.consents.kadchma?.answer;
   const kadchmaStatus = kadchma === 'yes' ? 'pending' : kadchma === 'no' ? 'declined' : 'not_requested';
 
-  /* Identity store: reuse the person if the same ID was seen before */
+  const visitDay = lagosDate(new Date(completedAt));
+  if (v.followUp) {
+    const problem = dueDateProblem(v.followUp.dueOn, visitDay);
+    if (problem) throw new VisitRejected(`Follow-up: ${problem}`);
+  }
+
+  /* Identity store: a returning person keeps their record. Otherwise reuse it if the same ID was seen before. */
   const idHash = v.identity ? idNumberHash(v.identity.type, v.identity.number) : null;
   let personCode: string | null = null;
+  if (v.returning) {
+    const { rows } = await client.query<{ person_code: string; phc_id: string }>(
+      'SELECT person_code, phc_id FROM clinical.follow_ups WHERE id = $1',
+      [v.returning.followUpId],
+    );
+    if (!rows[0] || rows[0].phc_id !== ctx.phcId) {
+      throw new VisitRejected('The follow-up this visit was started from was not found at this PHC');
+    }
+    personCode = rows[0].person_code;
+  }
   if (idHash) {
     const found = await client.query<{ code: string }>('SELECT code FROM identity.persons WHERE id_number_hash = $1', [
       idHash,
     ]);
-    personCode = found.rows[0]?.code ?? null;
+    const byId = found.rows[0]?.code ?? null;
+    if (personCode && byId && byId !== personCode) {
+      throw new VisitRejected('This ID number belongs to another person’s record. Check the ID number.');
+    }
+    personCode ??= byId;
   }
 
   if (personCode) {
@@ -138,6 +170,8 @@ export async function storeVisit(
               phone_enc = COALESCE($5, phone_enc), address_enc = COALESCE($6, address_enc),
               community = $7,
               kadchma_status = CASE WHEN kadchma_status = 'enrolled' THEN kadchma_status ELSE $8 END,
+              id_type = COALESCE($9, id_type), id_number_enc = COALESCE($10, id_number_enc),
+              id_number_hash = COALESCE($11, id_number_hash),
               updated_at = now()
         WHERE code = $1`,
       [
@@ -149,6 +183,9 @@ export async function storeVisit(
         enc(p.address),
         p.community || null,
         kadchmaStatus,
+        v.identity?.type ?? null,
+        v.identity ? encryptText(v.identity.number) : null,
+        idHash,
       ],
     );
   } else {
@@ -254,6 +291,34 @@ export async function storeVisit(
     );
   }
 
+  /* Follow-ups: this visit completes any follow-up booked at an earlier visit, then books the next one */
+  const { rows: completedFollowUps } = await client.query<{ id: string }>(
+    `UPDATE clinical.follow_ups f
+        SET status = 'done', done_visit_id = $2, closed_at = now(), closed_by = $3, updated_at = now()
+      WHERE f.person_code = $1
+        AND (f.status = 'scheduled' OR (f.id = $4 AND f.status = 'missed'))
+        AND EXISTS (SELECT 1 FROM clinical.visits fv WHERE fv.id = f.from_visit_id AND fv.completed_at < $5)
+      RETURNING f.id`,
+    [personCode, visitId, req.user!.id, v.returning?.followUpId ?? null, completedAt],
+  );
+
+  let followUpId: string | null = null;
+  if (v.followUp) {
+    // Only one follow-up is open per person: a newer booking replaces any other.
+    await client.query(
+      `UPDATE clinical.follow_ups
+          SET status = 'cancelled', closed_at = now(), closed_by = $2, close_note = 'Replaced by a newer follow-up', updated_at = now()
+        WHERE person_code = $1 AND status = 'scheduled'`,
+      [personCode, req.user!.id],
+    );
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO clinical.follow_ups (local_id, person_code, phc_id, from_visit_id, due_on, reason, note, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [v.followUp.localId, personCode, ctx.phcId, visitId, v.followUp.dueOn, v.followUp.reason, v.followUp.note || null, req.user!.id],
+    );
+    followUpId = rows[0].id;
+  }
+
   /* Governance store: one row per consent answer */
   for (const purpose of PURPOSES) {
     const answer = v.consents[purpose];
@@ -306,7 +371,14 @@ export async function storeVisit(
       action: 'visit.synced',
       entityType: 'visit',
       entityId: visitId,
-      details: { localId: v.localId, personCode, referral: referralLevel },
+      details: {
+        localId: v.localId,
+        personCode,
+        referral: referralLevel,
+        returning: v.returning?.followUpId ?? null,
+        followUpsCompleted: completedFollowUps.map((f) => f.id),
+        followUpBooked: followUpId,
+      },
     },
     client,
   );

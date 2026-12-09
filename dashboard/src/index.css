@@ -517,7 +517,7 @@ tr.quiet-row td { color: var(--muted); }
 }
 .nav-count.urgent { background: var(--danger); color: #ffffff; }
 .danger-text { color: var(--danger); }
-.code-text { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.code-text { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; white-space: nowrap; }
 .reason-cell { max-width: 320px; }
 tr.overdue-row td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
 .overdue-tag {

@@ -520,6 +520,41 @@ async function main() {
     }
     console.log(`\nReferrals: about ${referrals} raised from risky answers`);
   }
+  /* Follow-ups for recent visits, booked the way the app suggests them. Only once. */
+  const workerIds = setup.workers.map((w) => w.id);
+  const { rows: fuExisting } = await pool.query<{ n: string }>(
+    `SELECT count(*) AS n FROM clinical.follow_ups f JOIN clinical.visits v ON v.id = f.from_visit_id
+      WHERE v.worker_id = ANY($1::uuid[])`,
+    [workerIds],
+  );
+  if (Number(fuExisting[0].n) > 0) {
+    console.log(`Follow-ups: ${fuExisting[0].n} demo follow-ups already exist, none added`);
+  } else {
+    const { rowCount } = await pool.query(
+      `INSERT INTO clinical.follow_ups (local_id, person_code, phc_id, from_visit_id, due_on, reason, created_by)
+       SELECT gen_random_uuid(), x.person_code, x.phc_id, x.id,
+              (x.completed_at AT TIME ZONE 'Africa/Lagos')::date
+                + CASE x.reason WHEN 'urgent_referral' THEN 7 WHEN 'mild' THEN 28 ELSE 14 END,
+              x.reason, x.worker_id
+         FROM (
+           SELECT DISTINCT ON (v.person_code) v.id, v.person_code, v.phc_id, v.worker_id, v.completed_at,
+                  CASE
+                    WHEN r.level = 'urgent' THEN 'urgent_referral'
+                    WHEN r.level = 'high' THEN 'high_referral'
+                    WHEN EXISTS (SELECT 1 FROM clinical.screenings s WHERE s.visit_id = v.id
+                                   AND s.band_id IN ('moderate', 'moderately_severe', 'severe')) THEN 'moderate'
+                    WHEN EXISTS (SELECT 1 FROM clinical.screenings s WHERE s.visit_id = v.id AND s.band_id = 'mild') THEN 'mild'
+                  END AS reason
+             FROM clinical.visits v
+             LEFT JOIN clinical.referrals r ON r.visit_id = v.id
+            WHERE v.worker_id = ANY($1::uuid[]) AND v.completed_at > now() - interval '45 days'
+            ORDER BY v.person_code, v.completed_at DESC
+         ) x
+        WHERE x.reason IS NOT NULL`,
+      [workerIds],
+    );
+    console.log(`Follow-ups: ${rowCount} booked for people screened in the last 45 days`);
+  }
 
   /* Fresh requests every run */
   const made = await withTransaction(async (client) => {

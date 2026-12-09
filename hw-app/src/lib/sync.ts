@@ -23,9 +23,11 @@ const BATCH_SIZE = 10;
 
 /** What the server needs: the visit without the full copies of questionnaire definitions. */
 function toPayload(visit: Visit) {
-  const { screening, ...rest } = visit;
+  const { screening, returning, followUp, ...rest } = visit;
   return {
     ...rest,
+    returning: returning ? { followUpId: returning.followUpId } : undefined,
+    followUp: followUp ?? undefined,
     screening: screening
       ? {
           results: screening.results.map((r) => ({
