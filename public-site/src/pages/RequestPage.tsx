@@ -45,8 +45,8 @@ function problemsFor(step: number, f: RequestForm): string[] {
     if (!f.accessType) p.push('Choose how you need to access the data.');
     if (f.tools.length === 0) p.push('Choose at least one questionnaire.');
     if (f.fields.length === 0) p.push('Choose at least one kind of data.');
-    if (f.accessType && f.accessType !== 'extract' && f.fields.includes('item_answers')) {
-      p.push('Answers to individual questions are only available in an anonymised extract.');
+    if ((f.accessType === 'aggregate' || f.accessType === 'statistics') && f.fields.includes('item_answers')) {
+      p.push('Answers to individual questions are only available in synthetic data or an anonymised extract.');
     }
     if (f.accessType === 'statistics') {
       if (f.analyses.length === 0) p.push('Choose at least one analysis.');

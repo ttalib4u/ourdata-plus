@@ -32,6 +32,8 @@ export const PLAIN_ACCESS: Record<string, string> = {
   aggregate: 'Counts and percentages only. No one’s individual answers. Any number below 5 is hidden.',
   statistics:
     'Only the results of a fixed list of analyses that the system runs itself, such as averages or comparisons between groups. They never see anyone’s records, and any figure about fewer than 5 people is hidden.',
+  synthetic:
+    'Made-up records that copy the overall patterns of the real ones, for building and testing tools. Nobody in them is a real person.',
   extract: 'A copy of anonymised records (no names, phone numbers or ID) that they keep under a signed agreement.',
 };
 

@@ -117,6 +117,10 @@ export function HomePage() {
                 </li>
                 <li>
                   <Check size={18} aria-hidden="true" />
+                  Synthetic data for building and testing tools, with no real people in it
+                </li>
+                <li>
+                  <Check size={18} aria-hidden="true" />
                   Data only from people who said yes to your kind of use
                 </li>
               </ul>

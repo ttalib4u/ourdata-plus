@@ -17,7 +17,7 @@ export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 export const ORG_TYPES = ['university', 'government', 'ngo', 'health_facility', 'company', 'other'] as const;
 export const PURPOSES = ['planning', 'research', 'ai'] as const;
-export const ACCESS_TYPES = ['aggregate', 'statistics', 'extract'] as const;
+export const ACCESS_TYPES = ['aggregate', 'statistics', 'synthetic', 'extract'] as const;
 export const DATA_FIELDS = ['scores', 'severity', 'item_answers', 'age_band', 'sex', 'phc', 'visit_month'] as const;
 export const ETHICS_STATUSES = ['approved', 'pending', 'not_required'] as const;
 
@@ -77,11 +77,11 @@ export const requestSchema = z
     if (v.data.periodFrom > v.data.periodTo) {
       ctx.addIssue({ code: 'custom', path: ['data', 'periodFrom'], message: 'The period must start before it ends' });
     }
-    if (v.accessType !== 'extract' && v.data.fields.includes('item_answers')) {
+    if ((v.accessType === 'aggregate' || v.accessType === 'statistics') && v.data.fields.includes('item_answers')) {
       ctx.addIssue({
         code: 'custom',
         path: ['data', 'fields'],
-        message: 'Answers to individual questions are only available in an anonymised extract',
+        message: 'Answers to individual questions are only available in synthetic data or an anonymised extract',
       });
     }
     if (v.accessType === 'statistics') {

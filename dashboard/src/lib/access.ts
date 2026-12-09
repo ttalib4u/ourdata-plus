@@ -25,6 +25,8 @@ export const LOG_LABELS: Record<string, string> = {
   access_revoked: 'Access revoked',
   statistics_previewed: 'Statistics previewed by staff',
   statistics_downloaded: 'Statistics downloaded by the requester',
+  synthetic_previewed: 'Synthetic data previewed by staff',
+  synthetic_downloaded: 'Synthetic data downloaded by the requester',
   extract_previewed: 'Extract previewed by staff',
   extract_downloaded: 'Extract downloaded by the requester',
   deletion_confirmed: 'Requester confirmed deletion',
@@ -107,6 +109,10 @@ export interface ExtractPreview {
 
 export async function previewStatistics(id: string): Promise<StatisticsSection[]> {
   return (await api<{ sections: StatisticsSection[] }>(`/access/${id}/statistics/preview`)).sections;
+}
+
+export function previewSynthetic(id: string): Promise<{ columns: string[]; rows: (string | number | null)[][]; totalRows: number }> {
+  return api(`/access/${id}/synthetic/preview`);
 }
 
 export function previewExtract(id: string): Promise<ExtractPreview> {

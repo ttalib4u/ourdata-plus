@@ -51,7 +51,7 @@ export function canRecordChecks(roles: readonly string[], status: RequestStatus)
 export interface ReviewableRequest {
   purpose: 'planning' | 'research' | 'ai';
   commercial: boolean;
-  accessType: 'aggregate' | 'statistics' | 'extract';
+  accessType: 'aggregate' | 'statistics' | 'synthetic' | 'extract';
   data: { tools: string[]; fields: string[]; phcIds: string[]; periodFrom: string; periodTo: string; analyses?: string[] };
   durationMonths: number;
   ethics: { status: 'approved' | 'pending' | 'not_required'; committee?: string; reference?: string; expiresOn?: string };
@@ -93,6 +93,13 @@ export function computeFlags(r: ReviewableRequest, match: ConsentMatch, today = 
   if (r.accessType === 'extract') {
     add('lawful_basis', 'attention', 'Anonymised extract: the requester would hold a copy. A signed data sharing agreement is needed before release.');
   }
+  if (r.accessType === 'synthetic') {
+    add(
+      'lawful_basis',
+      'info',
+      'Synthetic data: made-up records with the same overall patterns. Nobody in them is real, and it is built only from summaries of groups of at least 10. Real conclusions still need counts, statistics or an extract.',
+    );
+  }
   if (r.accessType === 'statistics') {
     add(
       'lawful_basis',
@@ -118,6 +125,8 @@ export function computeFlags(r: ReviewableRequest, match: ConsentMatch, today = 
     }
   } else if (e.status === 'pending') {
     add('ethics', r.purpose === 'planning' ? 'attention' : 'problem', `Ethics approval is still pending with ${e.committee || 'a committee'}.`);
+  } else if (r.accessType === 'synthetic') {
+    add('ethics', 'attention', 'No ethics approval. Synthetic data holds no real people, so it may not be needed. Check the stated purpose.');
   } else if (r.purpose !== 'planning') {
     add('ethics', 'problem', 'No ethics approval, but research and AI almost always need it.');
   } else {

@@ -34,6 +34,11 @@ export const ACCESS_TYPES = {
     detail:
       'Choose analyses from a fixed menu, such as averages, comparisons between groups or a regression. The system runs them itself and you receive only the results. No records leave, and any figure about fewer than 5 people is hidden.',
   },
+  synthetic: {
+    title: 'Synthetic data',
+    detail:
+      'Made-up records with the same overall patterns as the real ones, for building and testing tools. Nobody in them is a real person. Not for real conclusions.',
+  },
   extract: {
     title: 'Anonymised extract',
     detail:

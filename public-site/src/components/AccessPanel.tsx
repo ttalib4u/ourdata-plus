@@ -134,6 +134,26 @@ export function AccessPanel({ access, creds, onChanged }: { access: AccessInfo; 
         </>
       )}
 
+      {access.accessType === 'synthetic' && active && (
+        <>
+          <p className="hint">
+            Made-up records with the same overall patterns as the real ones. Nobody in them is a real person, so use them
+            to build and test, not to draw conclusions.
+          </p>
+          <div>
+            <button
+              type="button"
+              className="button primary"
+              disabled={busy !== null}
+              onClick={() => void run('synthetic', () => downloadFile('/requests/synthetic', creds, `${ref}-synthetic.csv`))}
+            >
+              <Download size={18} aria-hidden="true" />
+              {busy === 'synthetic' ? 'Preparing…' : 'Download the synthetic data (CSV)'}
+            </button>
+          </div>
+        </>
+      )}
+
       {access.accessType === 'extract' && active && (
         <>
           <p className="hint">

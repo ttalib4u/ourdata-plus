@@ -1,4 +1,4 @@
-/* Staff previews of what an approved requester receives: approved statistics and anonymised extracts. */
+/* Staff previews of what an approved requester receives: approved statistics, synthetic data and extracts. */
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { pool } from '../../db.js';
@@ -6,6 +6,7 @@ import { ACCESS_VIEW_ROLES, logAccess, type GrantScope } from '../../lib/access.
 import { buildExtract } from '../../lib/delivery.js';
 import { HttpError } from '../../lib/errors.js';
 import { runStatistics } from '../../lib/statistics.js';
+import { buildSynthetic } from '../../lib/synthetic.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 
 export const accessDeliveryRouter = Router();
@@ -44,6 +45,23 @@ accessDeliveryRouter.get('/:id/statistics/preview', async (req: Request, res: Re
     details: { analyses: sections.map((s) => s.analysis) },
   });
   res.json({ sections });
+});
+
+/* The synthetic file the requester receives: columns, size and the first rows. Logged. */
+accessDeliveryRouter.get('/:id/synthetic/preview', async (req: Request, res: Response) => {
+  const id = uuid.parse(req.params.id);
+  const user = currentUser(req);
+  const g = await grantBasics(id);
+  if (g.access_type !== 'synthetic') throw new HttpError(409, 'wrong_type', 'This access is not synthetic data');
+  const synthetic = await buildSynthetic(pool, id, g.purpose, g.scope);
+  await logAccess(pool, req, {
+    grantId: id,
+    action: 'synthetic_previewed',
+    actorId: user.id,
+    actorLabel: 'staff',
+    details: { rows: synthetic.rows.length },
+  });
+  res.json({ columns: synthetic.columns, rows: synthetic.rows.slice(0, 10), totalRows: synthetic.rows.length });
 });
 
 /* What an extract would contain: columns, size and the first rows. Logged. */

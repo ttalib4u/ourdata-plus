@@ -6,7 +6,7 @@
  *   npm run seed:demo -- --confirm --people 120
  *
  * Needs: published PHQ-9/GAD-7 versions and a published consent wording.
- * Re-running adds no new staff or people (they already exist), only 4 fresh requests.
+ * Re-running adds no new staff or people (they already exist), only 6 fresh requests.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Request } from 'express';
@@ -253,6 +253,34 @@ function demoRequests(phcIds: string[]): { label: string; input: RequestInput }[
         durationMonths: 6,
         benefits: 'A plain-language summary for each community, presented at the town hall, and the results shared with both PHCs.',
         ethics: { status: 'approved', committee: 'Demo State Health Research Ethics Committee', reference: 'DEMO/HREC/2026/021', expiresOn: yearAhead },
+        crossBorder: { leavesNigeria: false },
+        declarations,
+      },
+    },
+    {
+      label: 'Synthetic data for building a tool: nobody in it is real',
+      input: {
+        orgName: 'Demo Civic Tech Lab',
+        orgType: 'ngo',
+        contactName: 'Demo Software Lead',
+        contactEmail: 'dev@demo-civictech.test',
+        country: 'Nigeria',
+        title: 'Testing a screening follow-up app',
+        purpose: 'ai',
+        summary: 'We are building an app that reminds health workers about follow-up visits, and need realistic test data that contains no real people.',
+        description: 'Synthetic PHQ-9 and GAD-7 records with age group, sex, scores, severity and answers to each question, to test our software and its alerts. No conclusions about real people will be drawn from it.',
+        commercial: false,
+        accessType: 'synthetic',
+        data: {
+          tools: ['PHQ9', 'GAD7'],
+          fields: ['scores', 'severity', 'item_answers', 'age_band', 'sex'],
+          phcIds: [],
+          periodFrom: monthsAgo(7),
+          periodTo: ymd(today),
+        },
+        durationMonths: 12,
+        benefits: 'The finished app offered free to both PHCs, and training for their health workers.',
+        ethics: { status: 'not_required' },
         crossBorder: { leavesNigeria: false },
         declarations,
       },

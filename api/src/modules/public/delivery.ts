@@ -9,6 +9,7 @@ import { buildExtract, extractToCsv } from '../../lib/delivery.js';
 import { HttpError } from '../../lib/errors.js';
 import { REFERENCE_PATTERN, trackingKeyMatches } from '../../lib/requests.js';
 import { runStatistics, statisticsToCsv } from '../../lib/statistics.js';
+import { buildSynthetic } from '../../lib/synthetic.js';
 
 export const publicDeliveryRouter = Router();
 
@@ -113,6 +114,34 @@ publicDeliveryRouter.post('/requests/statistics', limit, async (req: Request, re
   ]);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${f.reference}-statistics.csv"`);
+  res.send(csv);
+});
+
+/* Download the synthetic data. The same grant always gives the same file. Logged. */
+publicDeliveryRouter.post('/requests/synthetic', limit, async (req: Request, res: Response) => {
+  const creds = credsSchema.parse(req.body);
+  const f = await findGrant(creds.reference, creds.trackingKey);
+  requireActive(f);
+  if (f.grant.accessType !== 'synthetic') throw new HttpError(409, 'wrong_type', 'This access is not synthetic data');
+
+  const synthetic = await buildSynthetic(pool, f.grant.id, f.grant.purpose, f.grant.scope);
+  await logAccess(pool, req, {
+    grantId: f.grant.id,
+    action: 'synthetic_downloaded',
+    actorId: null,
+    actorLabel: 'requester',
+    details: { rows: synthetic.rows.length },
+  });
+
+  const csv = extractToCsv({ ...synthetic, people: 0 }, [
+    `OurData+ SYNTHETIC data for ${f.reference}: ${f.title}`,
+    'Every record in this file is made up. Nobody in it is a real person.',
+    'It copies overall patterns only, so do not use it for real conclusions: use counts, statistics or an extract for those.',
+    `Generated ${new Date().toISOString()}. Access ends ${f.grant.endsAt?.toISOString().slice(0, 10)}.`,
+    ...(f.grant.conditions ? [`Conditions: ${f.grant.conditions.replace(/\s+/g, ' ')}`] : []),
+  ]);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${f.reference}-synthetic.csv"`);
   res.send(csv);
 });
 

@@ -39,6 +39,7 @@ export const PURPOSE_LABELS: Record<string, string> = {
 export const ACCESS_LABELS: Record<string, string> = {
   aggregate: 'Counts only',
   statistics: 'Approved statistics',
+  synthetic: 'Synthetic data',
   extract: 'Anonymised extract',
 };
 
