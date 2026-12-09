@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Download } from 'lucide-react';
 
 export interface AccessInfo {
-  status: 'awaiting_agreement' | 'active' | 'expired' | 'revoked' | 'closed';
+  status: 'awaiting_agreement' | 'awaiting_payment' | 'active' | 'expired' | 'revoked' | 'closed';
+  feeNaira: number;
+  paid: boolean;
   accessType: string;
   conditions: string | null;
   startsAt: string | null;
@@ -70,7 +72,20 @@ export function AccessPanel({ access, creds, onChanged }: { access: AccessInfo; 
     <section className="access-panel">
       <h3>Your access</h3>
       {access.status === 'awaiting_agreement' && (
-        <p>Approved. Access opens once your data sharing agreement is signed. The OurData+ team will contact you.</p>
+        <p>
+          Approved. Access opens once your data sharing agreement is signed
+          {access.feeNaira > 0 && !access.paid
+            ? ` and the fee of ₦${access.feeNaira.toLocaleString('en-NG')} set by the community council is paid`
+            : ''}
+          . The OurData+ team will contact you{access.feeNaira > 0 && !access.paid ? ' with payment details' : ''}.
+          {access.paid ? ' Your payment is received.' : ''}
+        </p>
+      )}
+      {access.status === 'awaiting_payment' && (
+        <p>
+          Your agreement is recorded. Access opens once the fee of{' '}
+          <strong>₦{access.feeNaira.toLocaleString('en-NG')}</strong> is received. Quote your reference {ref} when you pay.
+        </p>
       )}
       {active && access.endsAt && (
         <p>

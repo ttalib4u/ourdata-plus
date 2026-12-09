@@ -16,6 +16,7 @@ interface Decision {
   conditions: string | null;
   summary: string;
   access: { status: string; endsAt: string | null; uses: number } | null;
+  feeNaira: number | null;
 }
 
 const OUTCOME_LABELS = {
@@ -26,6 +27,7 @@ const OUTCOME_LABELS = {
 
 const ACCESS_STATUS: Record<string, string> = {
   awaiting_agreement: 'Access waits for a signed agreement',
+  awaiting_payment: 'Access waits for the fee',
   active: 'Access open',
   expired: 'Access ended',
   revoked: 'Access revoked',
@@ -78,6 +80,11 @@ export function DecisionsPage() {
             {d.conditions && (
               <p>
                 <strong>Conditions:</strong> {d.conditions}
+              </p>
+            )}
+            {d.feeNaira !== null && (
+              <p>
+                <strong>Fee:</strong> {d.feeNaira > 0 ? `₦${d.feeNaira.toLocaleString('en-NG')}` : 'Waived'}
               </p>
             )}
             <p className="muted small">

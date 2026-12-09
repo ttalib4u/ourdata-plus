@@ -85,6 +85,11 @@ export function CouncilRequestPage() {
               <strong>Conditions:</strong> {d.decision.conditions}
             </p>
           )}
+          {d.decision.feeNaira !== null && (
+            <p>
+              <strong>Fee:</strong> {d.decision.feeNaira > 0 ? `${naira(d.decision.feeNaira)}, paid before access opens` : 'Waived'}
+            </p>
+          )}
         </section>
       )}
 
@@ -430,6 +435,10 @@ function ProxyForm({ detail, onDone }: { detail: CouncilDetail; onDone: () => vo
   );
 }
 
+function naira(n: number) {
+  return `₦${n.toLocaleString('en-NG')}`;
+}
+
 function CloseForm({ detail, onDone }: { detail: CouncilDetail; onDone: () => void }) {
   const proposed = detail.members
     .map((m) => m.vote?.conditions)
@@ -437,12 +446,17 @@ function CloseForm({ detail, onDone }: { detail: CouncilDetail; onDone: () => vo
     .join('\n');
   const [conditions, setConditions] = useState(proposed);
   const [summary, setSummary] = useState('');
+  const offered = detail.request.feeNaira;
+  const [fee, setFee] = useState(offered !== null ? String(offered) : '');
+  const t = detail.tally;
+  const approving = t.outcome === 'approved';
+  const needsConditions = approving && t.approveWithConditions > 0;
+  const feeValue = fee.trim() === '' ? undefined : Number(fee.replace(/[,\s₦]/g, ''));
+  const feeInvalid = approving && feeValue !== undefined && (!Number.isInteger(feeValue) || feeValue < 0);
   const close = useMutation({
-    mutationFn: () => closeVoting(detail.request.id, { conditions, publicSummary: summary }),
+    mutationFn: () => closeVoting(detail.request.id, { conditions, publicSummary: summary, ...(approving ? { feeNaira: feeValue } : {}) }),
     onSuccess: onDone,
   });
-  const t = detail.tally;
-  const needsConditions = t.outcome === 'approved' && t.approveWithConditions > 0;
 
   return (
     <section className="rq-card">
@@ -463,13 +477,31 @@ function CloseForm({ detail, onDone }: { detail: CouncilDetail; onDone: () => vo
             <textarea rows={4} value={conditions} onChange={(e) => setConditions(e.target.value)} maxLength={3000} />
           </label>
         )}
+        {approving && (
+          <label>
+            Fee the requester pays, in naira
+            <input
+              inputMode="numeric"
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+              placeholder="For example 50000, or 0 to waive it"
+            />
+            <span className="rq-small rq-muted">
+              {offered !== null ? `The requester offered ${naira(offered)}. ` : 'The requester did not offer a fee. '}
+              Write the fee the council agreed. Access opens only once it is paid in full. Enter 0 to waive it, for example for a
+              community group or a PHC. The fee is published with the decision.
+              {feeValue !== undefined && Number.isInteger(feeValue) && feeValue > 0 ? ` That is ${naira(feeValue)}.` : ''}
+            </span>
+          </label>
+        )}
         <label>
           Public summary of the decision (published without names)
           <textarea rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={2000} />
         </label>
+        {feeInvalid && <div className="rq-alert">Write the fee as a whole number of naira, for example 50000.</div>}
         {close.isError && <div className="rq-alert">{close.error.message}</div>}
         <div>
-          <button type="submit" className="rq-btn primary" disabled={close.isPending || !t.quorumMet}>
+          <button type="submit" className="rq-btn primary" disabled={close.isPending || !t.quorumMet || feeInvalid}>
             {close.isPending ? 'Closing…' : t.quorumMet ? `Close voting: ${t.outcome}` : `Waiting for ${t.quorum - t.voted} more vote(s)`}
           </button>
         </div>

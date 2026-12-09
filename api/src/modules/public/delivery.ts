@@ -87,6 +87,7 @@ async function findGrant(reference: string, trackingKey: string): Promise<Found>
 
 function requireActive(f: Found) {
   if (f.grant.status === 'awaiting_agreement') throw new HttpError(409, 'not_started', 'Access starts once the data sharing agreement is signed');
+  if (f.grant.status === 'awaiting_payment') throw new HttpError(409, 'not_paid', 'Access starts once the fee is received');
   if (f.grant.status !== 'active') throw new HttpError(410, 'ended', 'This access has ended');
 }
 

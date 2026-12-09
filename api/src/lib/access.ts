@@ -7,7 +7,7 @@ import { MIN_PEOPLE } from './requestReview.js';
 export const ACCESS_VIEW_ROLES = ['system_admin', 'host_admin', 'safety_committee'] as const;
 export const ACCESS_ADMIN_ROLES = ['system_admin', 'host_admin'] as const;
 
-export type StoredGrantStatus = 'awaiting_agreement' | 'active' | 'revoked' | 'closed';
+export type StoredGrantStatus = 'awaiting_agreement' | 'awaiting_payment' | 'active' | 'revoked' | 'closed';
 export type GrantStatus = StoredGrantStatus | 'expired';
 
 export interface GrantScope {

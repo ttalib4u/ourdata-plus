@@ -1,9 +1,10 @@
 import { api } from '../api/client';
 
-export type GrantStatus = 'awaiting_agreement' | 'active' | 'expired' | 'revoked' | 'closed';
+export type GrantStatus = 'awaiting_agreement' | 'awaiting_payment' | 'active' | 'expired' | 'revoked' | 'closed';
 
 export const GRANT_STATUS_LABELS: Record<GrantStatus, string> = {
   awaiting_agreement: 'Waiting for agreement',
+  awaiting_payment: 'Waiting for payment',
   active: 'Active',
   expired: 'Expired',
   revoked: 'Revoked',
@@ -12,6 +13,7 @@ export const GRANT_STATUS_LABELS: Record<GrantStatus, string> = {
 
 export const GRANT_STATUS_CLASS: Record<GrantStatus, string> = {
   awaiting_agreement: 'rq-status rq-status-submitted',
+  awaiting_payment: 'rq-status rq-status-submitted',
   active: 'rq-status rq-status-approved',
   expired: 'rq-status rq-status-needs_info',
   revoked: 'rq-status rq-status-declined',
@@ -19,7 +21,9 @@ export const GRANT_STATUS_CLASS: Record<GrantStatus, string> = {
 };
 
 export const LOG_LABELS: Record<string, string> = {
-  access_started: 'Agreement recorded, access opened',
+  agreement_recorded: 'Agreement recorded',
+  payment_recorded: 'Payment recorded',
+  access_started: 'Access opened',
   tables_previewed: 'Tables previewed by staff',
   tables_downloaded: 'Tables downloaded by the requester',
   access_revoked: 'Access revoked',
@@ -31,6 +35,24 @@ export const LOG_LABELS: Record<string, string> = {
   extract_downloaded: 'Extract downloaded by the requester',
   deletion_confirmed: 'Requester confirmed deletion',
 };
+
+export type PaymentMethod = 'bank_transfer' | 'card' | 'cash' | 'other';
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  bank_transfer: 'Bank transfer',
+  card: 'Card',
+  cash: 'Cash',
+  other: 'Other',
+};
+
+export interface Payment {
+  amountNaira: number;
+  paidOn: string;
+  method: PaymentMethod;
+  reference: string;
+}
+
+export const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
 
 export interface Grant {
   id: string;
@@ -47,6 +69,8 @@ export interface Grant {
   conditions: string | null;
   durationMonths: number;
   agreement: { signedOn: string; signedBy: string; reference: string } | null;
+  feeNaira: number;
+  payment: Payment | null;
   startsAt: string | null;
   endsAt: string | null;
   endedReason: string | null;
@@ -57,7 +81,7 @@ export interface Grant {
 export interface GrantDetail {
   grant: Grant;
   log: { id: string; action: string; by: string; ip: string | null; details: Record<string, unknown>; at: string }[];
-  you: { canRecordAgreement: boolean; canRevoke: boolean; canPreview: boolean };
+  you: { canRecordAgreement: boolean; canRecordPayment: boolean; canRevoke: boolean; canPreview: boolean };
 }
 
 export interface CountTables {
@@ -83,6 +107,10 @@ export async function previewTables(id: string): Promise<CountTables> {
 
 export function recordAgreement(id: string, body: { signedOn: string; signedBy: string; reference: string }) {
   return api<{ grant: Grant }>(`/access/${id}/agreement`, { method: 'POST', body });
+}
+
+export function recordPayment(id: string, body: Payment) {
+  return api<{ grant: Grant }>(`/access/${id}/payment`, { method: 'POST', body });
 }
 
 export function revokeGrant(id: string, reason: string) {

@@ -177,8 +177,9 @@ councilRouter.get('/requests/:id', async (req: Request, res: Response) => {
       public_summary: string;
       decided_at: Date;
       decided_by_name: string;
+      fee_naira: number | null;
     }>(
-      `SELECT d.outcome, d.tally, d.conditions, d.public_summary, d.decided_at, u.full_name AS decided_by_name
+      `SELECT d.outcome, d.tally, d.conditions, d.public_summary, d.decided_at, u.full_name AS decided_by_name, d.fee_naira
          FROM governance.council_decisions d JOIN core.users u ON u.id = d.decided_by
         WHERE d.request_id = $1`,
       [id],
@@ -249,6 +250,7 @@ councilRouter.get('/requests/:id', async (req: Request, res: Response) => {
           publicSummary: data.decision.public_summary,
           decidedAt: data.decision.decided_at,
           decidedByName: data.decision.decided_by_name,
+          feeNaira: data.decision.fee_naira,
         }
       : null,
     you: {
@@ -330,7 +332,11 @@ councilRouter.post('/requests/:id/votes', async (req: Request, res: Response) =>
 const closeSchema = z.object({
   conditions: z.string().trim().max(3000).optional().default(''),
   publicSummary: z.string().trim().min(20, 'Write a short public summary of the decision, at least 20 characters').max(2000),
+  // What the requester pays before access opens. 0 waives it. Required when the request is approved.
+  feeNaira: z.number().int('Give the fee in whole naira').min(0, 'The fee cannot be negative').max(100_000_000).optional(),
 });
+
+const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
 
 councilRouter.post('/requests/:id/close', async (req: Request, res: Response) => {
   const id = idSchema.parse(req.params.id);
@@ -354,20 +360,24 @@ councilRouter.post('/requests/:id/close', async (req: Request, res: Response) =>
     }
 
     const approved = tally.outcome === 'approved';
+    if (approved && input.feeNaira === undefined) {
+      throw new HttpError(400, 'fee_required', 'Set the fee the requester pays, or 0 to waive it');
+    }
+    const fee = approved ? (input.feeNaira ?? 0) : null;
     const conditions = approved && input.conditions ? input.conditions : null;
     await client.query(
-      `INSERT INTO governance.council_decisions (request_id, outcome, tally, conditions, public_summary, decided_by)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [id, tally.outcome, tally, conditions, input.publicSummary, user.id],
+      `INSERT INTO governance.council_decisions (request_id, outcome, tally, conditions, public_summary, decided_by, fee_naira)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, tally.outcome, tally, conditions, input.publicSummary, user.id, fee],
     );
     await client.query('UPDATE governance.data_requests SET status = $2, updated_at = now() WHERE id = $1', [id, tally.outcome]);
 
     if (approved) {
       // The approval becomes an access grant. It opens once the data sharing agreement is signed.
       await client.query(
-        `INSERT INTO governance.access_grants (request_id, access_type, purpose, scope, conditions, duration_months)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [id, r.access_type, r.purpose, r.data_elements, conditions, r.duration_months],
+        `INSERT INTO governance.access_grants (request_id, access_type, purpose, scope, conditions, duration_months, fee_naira)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, r.access_type, r.purpose, r.data_elements, conditions, r.duration_months, fee],
       );
     }
 
@@ -382,7 +392,7 @@ councilRouter.post('/requests/:id/close', async (req: Request, res: Response) =>
       [
         id,
         tally.outcome,
-        `The community council ${approved ? 'approved' : 'declined'} this request (${tallySentence(tally)}).${why} ${input.publicSummary}${conditions ? ` Conditions: ${conditions}` : ''}${approved ? ' Next, OurData+ will contact you to sign the data sharing agreement. Access starts once it is signed.' : ''}`,
+        `The community council ${approved ? 'approved' : 'declined'} this request (${tallySentence(tally)}).${why} ${input.publicSummary}${conditions ? ` Conditions: ${conditions}` : ''}${approved ? (fee ? ` Fee: ${naira(fee)}. Next, OurData+ will contact you to sign the data sharing agreement and pay the fee. Access starts once both are done.` : ' No fee. Next, OurData+ will contact you to sign the data sharing agreement. Access starts once it is signed.') : ''}`,
         user.id,
       ],
     );

@@ -126,3 +126,8 @@
 .rq-stat-section { margin-top: 18px; display: grid; gap: 6px; }
 .rq-stat-section h3 { margin: 0; font-size: 0.98rem; }
 
+
+/* Tick box with its sentence on one line */
+.rq-form label.rq-tick { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; }
+.rq-form label.rq-tick input { width: auto; margin-top: 3px; }
+

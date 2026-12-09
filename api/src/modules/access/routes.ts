@@ -30,6 +30,19 @@ function currentUser(req: Request) {
 
 const isAdmin = (roles: readonly string[]) => ACCESS_ADMIN_ROLES.some((r) => roles.includes(r));
 
+/** Not yet open: waiting for the signed agreement, or for the fee. */
+const WAITING: string[] = ['awaiting_agreement', 'awaiting_payment'];
+
+const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
+
+interface Payment {
+  amountNaira: number;
+  paidOn: string;
+  method: string;
+  reference: string;
+  recordedBy: string;
+}
+
 interface GrantRow {
   id: string;
   request_id: string;
@@ -45,6 +58,8 @@ interface GrantRow {
   conditions: string | null;
   duration_months: number;
   agreement: { signedOn: string; signedBy: string; reference: string; recordedBy: string } | null;
+  fee_naira: number;
+  payment: Payment | null;
   starts_at: Date | null;
   ends_at: Date | null;
   ended_reason: string | null;
@@ -55,7 +70,7 @@ interface GrantRow {
 const GRANT_SELECT = `
   SELECT g.id, g.request_id, r.reference, r.title, r.org_name, r.contact_name, r.contact_email,
          g.status, g.access_type, g.purpose, g.scope, g.conditions, g.duration_months, g.agreement,
-         g.starts_at, g.ends_at, g.ended_reason, g.created_at,
+         g.fee_naira, g.payment, g.starts_at, g.ends_at, g.ended_reason, g.created_at,
          (SELECT count(*) FROM governance.access_log a WHERE a.grant_id = g.id AND a.actor_label = 'requester') AS uses
     FROM governance.access_grants g
     JOIN governance.data_requests r ON r.id = g.request_id`;
@@ -76,6 +91,8 @@ function toGrant(g: GrantRow) {
     conditions: g.conditions,
     durationMonths: g.duration_months,
     agreement: g.agreement,
+    feeNaira: g.fee_naira,
+    payment: g.payment,
     startsAt: g.starts_at,
     endsAt: g.ends_at,
     endedReason: g.ended_reason,
@@ -128,7 +145,8 @@ accessRouter.get('/:id', async (req: Request, res: Response) => {
     })),
     you: {
       canRecordAgreement: isAdmin(user.roles) && status === 'awaiting_agreement',
-      canRevoke: isAdmin(user.roles) && (status === 'awaiting_agreement' || status === 'active'),
+      canRecordPayment: isAdmin(user.roles) && grant.fee_naira > 0 && !grant.payment && WAITING.includes(status),
+      canRevoke: isAdmin(user.roles) && (WAITING.includes(status) || status === 'active'),
       canPreview: grant.access_type === 'aggregate',
     },
   });
@@ -151,9 +169,34 @@ accessRouter.get('/:id/tables', async (req: Request, res: Response) => {
   res.json({ tables });
 });
 
-/* Record the signed data sharing agreement. Access starts now and ends after the approved number of months. */
+/**
+ * Opens access: from now until the approved number of months. Only called once the agreement is recorded and,
+ * when the council set a fee, the full payment is confirmed. The database refuses it otherwise.
+ */
+async function openAccess(client: PoolClient, req: Request, g: GrantRow, userId: string) {
+  const startsAt = new Date();
+  const endsAt = addMonths(startsAt, g.duration_months);
+  await client.query(
+    `UPDATE governance.access_grants SET status = 'active', starts_at = $2, ends_at = $3, updated_at = now() WHERE id = $1`,
+    [g.id, startsAt, endsAt],
+  );
+  await logAccess(client, req, { grantId: g.id, action: 'access_started', actorId: userId, actorLabel: 'staff', details: { endsAt } });
+  await client.query(
+    `INSERT INTO governance.request_events (request_id, event, status_to, public_message, actor_id)
+     VALUES ($1, 'access_started', NULL, $2, $3)`,
+    [g.request_id, `Access is open until ${endsAt.toISOString().slice(0, 10)}. Every use is logged.`, userId],
+  );
+  await audit(req, { action: 'access.started', entityType: 'access_grant', entityId: g.id, actorUserId: userId }, client);
+}
+
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Give the date');
+function notFuture(date: string, what: string) {
+  if (date > new Date().toISOString().slice(0, 10)) throw new HttpError(400, 'future_date', `The ${what} date cannot be in the future`);
+}
+
+/* Record the signed data sharing agreement. Access opens now, unless a fee is still unpaid. */
 const agreementSchema = z.object({
-  signedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Give the date it was signed'),
+  signedOn: dateSchema,
   signedBy: z.string().trim().min(3, 'Who signed for the requester?').max(200),
   reference: z.string().trim().min(2, 'Give the agreement’s reference or file name').max(200),
 });
@@ -162,39 +205,98 @@ accessRouter.post('/:id/agreement', requireRole(...ACCESS_ADMIN_ROLES), async (r
   const id = idSchema.parse(req.params.id);
   const user = currentUser(req);
   const input = agreementSchema.parse(req.body);
-  if (input.signedOn > new Date().toISOString().slice(0, 10)) {
-    throw new HttpError(400, 'future_date', 'The signing date cannot be in the future');
-  }
+  notFuture(input.signedOn, 'signing');
 
   const grant = await withTransaction(async (client) => {
     const g = await loadGrant(id, true, client);
     if (g.status !== 'awaiting_agreement') throw new HttpError(409, 'wrong_status', 'This grant is not waiting for an agreement');
 
-    const startsAt = new Date();
-    const endsAt = addMonths(startsAt, g.duration_months);
+    const unpaid = g.fee_naira > 0 && !g.payment;
     await client.query(
-      `UPDATE governance.access_grants
-          SET status = 'active', agreement = $2, starts_at = $3, ends_at = $4, updated_at = now()
-        WHERE id = $1`,
-      [id, { ...input, recordedBy: user.id }, startsAt, endsAt],
+      `UPDATE governance.access_grants SET agreement = $2, status = $3, updated_at = now() WHERE id = $1`,
+      [id, { ...input, recordedBy: user.id }, unpaid ? 'awaiting_payment' : 'awaiting_agreement'],
     );
     await logAccess(client, req, {
       grantId: id,
-      action: 'access_started',
+      action: 'agreement_recorded',
       actorId: user.id,
       actorLabel: 'staff',
-      details: { agreement: input.reference, endsAt },
+      details: { agreement: input.reference },
     });
-    await client.query(
-      `INSERT INTO governance.request_events (request_id, event, status_to, public_message, actor_id)
-       VALUES ($1, 'access_started', NULL, $2, $3)`,
-      [
-        g.request_id,
-        `Your data sharing agreement is recorded. Access is open until ${endsAt.toISOString().slice(0, 10)}. Every use is logged.`,
-        user.id,
-      ],
+    await audit(req, { action: 'access.agreement_recorded', entityType: 'access_grant', entityId: id, actorUserId: user.id }, client);
+
+    if (unpaid) {
+      await client.query(
+        `INSERT INTO governance.request_events (request_id, event, status_to, public_message, actor_id)
+         VALUES ($1, 'agreement_recorded', NULL, $2, $3)`,
+        [
+          g.request_id,
+          `Your data sharing agreement is recorded. Access opens once the fee of ${naira(g.fee_naira)} set by the community council is received. Quote your request reference when you pay.`,
+          user.id,
+        ],
+      );
+    } else {
+      await openAccess(client, req, g, user.id);
+    }
+    return loadGrant(id, false, client);
+  });
+
+  res.json({ grant: toGrant(grant) });
+});
+
+/* Confirm the fee was received in full. Opens access if the agreement is already recorded. */
+const paymentSchema = z.object({
+  amountNaira: z.number().int('Give the amount in whole naira').positive('Give the amount received'),
+  paidOn: dateSchema,
+  method: z.enum(['bank_transfer', 'card', 'cash', 'other']),
+  reference: z.string().trim().min(3, 'Give the receipt or transfer reference').max(200),
+});
+
+accessRouter.post('/:id/payment', requireRole(...ACCESS_ADMIN_ROLES), async (req: Request, res: Response) => {
+  const id = idSchema.parse(req.params.id);
+  const user = currentUser(req);
+  const input = paymentSchema.parse(req.body);
+  notFuture(input.paidOn, 'payment');
+
+  const grant = await withTransaction(async (client) => {
+    const g = await loadGrant(id, true, client);
+    if (!WAITING.includes(g.status)) throw new HttpError(409, 'wrong_status', 'This grant is not waiting for payment');
+    if (g.fee_naira === 0) throw new HttpError(409, 'no_fee', 'The council waived the fee for this request');
+    if (g.payment) throw new HttpError(409, 'already_paid', 'The payment is already recorded');
+    if (input.amountNaira !== g.fee_naira) {
+      throw new HttpError(
+        400,
+        'wrong_amount',
+        `The council set ${naira(g.fee_naira)}. Record the payment only once that full amount is received.`,
+      );
+    }
+
+    await client.query(`UPDATE governance.access_grants SET payment = $2, updated_at = now() WHERE id = $1`, [
+      id,
+      { ...input, recordedBy: user.id },
+    ]);
+    await logAccess(client, req, {
+      grantId: id,
+      action: 'payment_recorded',
+      actorId: user.id,
+      actorLabel: 'staff',
+      details: { amountNaira: input.amountNaira, method: input.method, reference: input.reference },
+    });
+    await audit(
+      req,
+      { action: 'access.payment_recorded', entityType: 'access_grant', entityId: id, actorUserId: user.id, details: { amountNaira: input.amountNaira } },
+      client,
     );
-    await audit(req, { action: 'access.started', entityType: 'access_grant', entityId: id, actorUserId: user.id }, client);
+
+    if (g.status === 'awaiting_payment') {
+      await openAccess(client, req, g, user.id);
+    } else {
+      await client.query(
+        `INSERT INTO governance.request_events (request_id, event, status_to, public_message, actor_id)
+         VALUES ($1, 'payment_recorded', NULL, $2, $3)`,
+        [g.request_id, `Your payment of ${naira(input.amountNaira)} is received. Access opens once the data sharing agreement is signed.`, user.id],
+      );
+    }
     return loadGrant(id, false, client);
   });
 
@@ -214,7 +316,7 @@ accessRouter.post('/:id/revoke', requireRole(...ACCESS_ADMIN_ROLES), async (req:
   const grant = await withTransaction(async (client) => {
     const g = await loadGrant(id, true, client);
     const status = effectiveStatus(g.status, g.ends_at);
-    if (status !== 'active' && status !== 'awaiting_agreement') {
+    if (status !== 'active' && !WAITING.includes(status)) {
       throw new HttpError(409, 'wrong_status', 'Only open access can be revoked');
     }
     await client.query(

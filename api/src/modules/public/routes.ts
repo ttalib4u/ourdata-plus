@@ -218,11 +218,14 @@ interface PublicGrantRow {
   starts_at: Date | null;
   ends_at: Date | null;
   ended_reason: string | null;
+  fee_naira: number;
+  paid: boolean;
 }
 
 async function grantFor(requestId: string): Promise<PublicGrantRow | null> {
   const { rows } = await pool.query<PublicGrantRow>(
-    `SELECT id, status, access_type, purpose, scope, conditions, starts_at, ends_at, ended_reason
+    `SELECT id, status, access_type, purpose, scope, conditions, starts_at, ends_at, ended_reason,
+            fee_naira, payment IS NOT NULL AS paid
        FROM governance.access_grants WHERE request_id = $1`,
     [requestId],
   );
@@ -240,6 +243,8 @@ async function publicGrant(requestId: string) {
     startsAt: g.starts_at,
     endsAt: g.ends_at,
     endedReason: g.ended_reason,
+    feeNaira: g.fee_naira,
+    paid: g.paid,
     canDownloadTables: status === 'active' && g.access_type === 'aggregate',
   };
 }
@@ -266,6 +271,7 @@ publicRouter.post('/requests/data', trackLimit, async (req: Request, res: Respon
 
   const status = effectiveStatus(g.status, g.ends_at);
   if (status === 'awaiting_agreement') throw new HttpError(409, 'not_started', 'Access starts once the data sharing agreement is signed');
+  if (status === 'awaiting_payment') throw new HttpError(409, 'not_paid', 'Access starts once the fee is received');
   if (status !== 'active') throw new HttpError(410, 'ended', 'This access has ended');
   if (g.access_type !== 'aggregate') throw new HttpError(409, 'wrong_type', 'This access is not delivered as downloadable tables');
 
@@ -340,20 +346,21 @@ publicRouter.get('/decisions', async (_req: Request, res: Response) => {
     tally: Record<string, unknown> | null;
     conditions: string | null;
     summary: string;
+    fee_naira: number | null;
     grant_status: StoredGrantStatus | null;
     ends_at: Date | null;
     uses: string | null;
   }>(
     `SELECT r.reference, r.title, r.org_name, r.purpose, r.access_type,
             'council' AS decided_by, d.outcome, d.decided_at, d.tally, d.conditions, d.public_summary AS summary,
-            g.status AS grant_status, g.ends_at,
+            d.fee_naira, g.status AS grant_status, g.ends_at,
             (SELECT count(*) FROM governance.access_log a WHERE a.grant_id = g.id AND a.actor_label = 'requester') AS uses
        FROM governance.council_decisions d
        JOIN governance.data_requests r ON r.id = d.request_id
        LEFT JOIN governance.access_grants g ON g.request_id = r.id
      UNION ALL
      SELECT r.reference, r.title, r.org_name, r.purpose, r.access_type,
-            'safety_committee', 'stopped', e.created_at, NULL, NULL, e.public_message, NULL, NULL, NULL
+            'safety_committee', 'stopped', e.created_at, NULL, NULL, e.public_message, NULL, NULL, NULL, NULL
        FROM governance.request_events e
        JOIN governance.data_requests r ON r.id = e.request_id
       WHERE e.event = 'stopped'
@@ -381,6 +388,7 @@ publicRouter.get('/decisions', async (_req: Request, res: Response) => {
         : null,
       conditions: d.conditions,
       summary: d.summary,
+      feeNaira: d.fee_naira,
       access: d.grant_status
         ? { status: effectiveStatus(d.grant_status, d.ends_at), endsAt: d.ends_at, uses: Number(d.uses) }
         : null,

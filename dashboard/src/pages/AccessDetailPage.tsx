@@ -9,10 +9,14 @@ import {
   GRANT_STATUS_CLASS,
   GRANT_STATUS_LABELS,
   LOG_LABELS,
+  naira,
+  PAYMENT_METHOD_LABELS,
   previewTables,
   recordAgreement,
+  recordPayment,
   revokeGrant,
   type GrantDetail,
+  type PaymentMethod,
 } from '../lib/access';
 import { ACCESS_LABELS, ANALYSIS_LABELS, FIELD_LABELS, PURPOSE_LABELS } from '../lib/requests';
 import './requests.css';
@@ -60,7 +64,13 @@ export function AccessDetailPage() {
       <section className="rq-panel">
         <p>
           {g.status === 'awaiting_agreement' &&
-            'Approved by the council. Access opens once the data sharing agreement is signed and recorded here.'}
+            (g.feeNaira > 0 && !g.payment
+              ? `Approved by the council. Access opens once the data sharing agreement is signed and the fee of ${naira(g.feeNaira)} is received, both recorded here.`
+              : g.payment
+                ? 'Approved by the council and the fee is paid. Access opens once the data sharing agreement is signed and recorded here.'
+                : 'Approved by the council. Access opens once the data sharing agreement is signed and recorded here.')}
+          {g.status === 'awaiting_payment' &&
+            `The agreement is recorded. Access opens once the fee of ${naira(g.feeNaira)} is received and recorded here.`}
           {g.status === 'active' && g.endsAt && `Open until ${formatDateTime(g.endsAt)}. It closes on its own at that time.`}
           {g.status === 'expired' && g.endsAt && `Ended on ${formatDateTime(g.endsAt)}.`}
           {g.status === 'revoked' && `Revoked: ${g.endedReason}`}
@@ -99,6 +109,12 @@ export function AccessDetailPage() {
                   <dd className="rq-pre">{g.conditions}</dd>
                 </>
               )}
+              <dt>Fee</dt>
+              <dd>
+                {g.feeNaira > 0 ? `${naira(g.feeNaira)}, set by the council` : 'Waived by the council'}
+                {g.payment &&
+                  `. Paid ${naira(g.payment.amountNaira)} on ${g.payment.paidOn} by ${PAYMENT_METHOD_LABELS[g.payment.method].toLowerCase()}, reference ${g.payment.reference}`}
+              </dd>
               {g.agreement && (
                 <>
                   <dt>Agreement</dt>
@@ -110,9 +126,10 @@ export function AccessDetailPage() {
             </dl>
           </Card>
 
-          {you.canRecordAgreement && <AgreementForm id={g.id} onDone={refresh} />}
+          {you.canRecordPayment && <PaymentForm id={g.id} fee={g.feeNaira} onDone={refresh} />}
+          {you.canRecordAgreement && <AgreementForm id={g.id} willOpen={g.feeNaira === 0 || !!g.payment} onDone={refresh} />}
           {you.canPreview && <TablesPreview id={g.id} onDone={refresh} />}
-          {g.accessType !== 'aggregate' && g.status !== 'awaiting_agreement' && <AccessDelivery grantId={g.id} accessType={g.accessType} onDone={refresh} />}
+          {g.accessType !== 'aggregate' && !g.status.startsWith('awaiting') && <AccessDelivery grantId={g.id} accessType={g.accessType} onDone={refresh} />}
           {you.canRevoke && <RevokeForm id={g.id} onDone={refresh} />}
         </div>
 
@@ -133,7 +150,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function AgreementForm({ id, onDone }: { id: string; onDone: () => void }) {
+function AgreementForm({ id, willOpen, onDone }: { id: string; willOpen: boolean; onDone: () => void }) {
   const [signedOn, setSignedOn] = useState(new Date().toISOString().slice(0, 10));
   const [signedBy, setSignedBy] = useState('');
   const [reference, setReference] = useState('');
@@ -147,7 +164,10 @@ function AgreementForm({ id, onDone }: { id: string; onDone: () => void }) {
   return (
     <Card title="Record the signed agreement">
       <p className="rq-small rq-muted" style={{ marginBottom: 10 }}>
-        Only record it once you hold the signed copy. Access opens straight away and the requester is told the end date.
+        Only record it once you hold the signed copy.{' '}
+        {willOpen
+          ? 'Access opens straight away and the requester is told the end date.'
+          : 'Access opens once the fee is also recorded.'}
       </p>
       <form className="rq-form" onSubmit={submit}>
         <label>
@@ -165,7 +185,63 @@ function AgreementForm({ id, onDone }: { id: string; onDone: () => void }) {
         {save.isError && <div className="rq-alert">{save.error.message}</div>}
         <div>
           <button type="submit" className="rq-btn primary" disabled={save.isPending}>
-            {save.isPending ? 'Saving…' : 'Record agreement and open access'}
+            {save.isPending ? 'Saving…' : willOpen ? 'Record agreement and open access' : 'Record agreement'}
+          </button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function PaymentForm({ id, fee, onDone }: { id: string; fee: number; onDone: () => void }) {
+  const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
+  const [method, setMethod] = useState<PaymentMethod>('bank_transfer');
+  const [reference, setReference] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const save = useMutation({
+    mutationFn: () => recordPayment(id, { amountNaira: fee, paidOn, method, reference }),
+    onSuccess: onDone,
+  });
+
+  return (
+    <Card title="Record the payment">
+      <p className="rq-small rq-muted" style={{ marginBottom: 10 }}>
+        The council set a fee of <strong>{naira(fee)}</strong>. Record it only once the full amount is in the account. If
+        the agreement is already recorded, access opens straight away.
+      </p>
+      <form
+        className="rq-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <label>
+          Received on
+          <input type="date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+        </label>
+        <label>
+          How it was paid
+          <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+            {Object.entries(PAYMENT_METHOD_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Receipt or transfer reference
+          <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={200} placeholder="From the bank alert or receipt" />
+        </label>
+        <label className="rq-tick">
+          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+          I have checked that {naira(fee)} was received in full.
+        </label>
+        {save.isError && <div className="rq-alert">{save.error.message}</div>}
+        <div>
+          <button type="submit" className="rq-btn primary" disabled={save.isPending || !confirmed}>
+            {save.isPending ? 'Saving…' : 'Record payment'}
           </button>
         </div>
       </form>

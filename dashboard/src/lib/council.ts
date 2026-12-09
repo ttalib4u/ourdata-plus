@@ -148,6 +148,7 @@ export interface CouncilDetail {
     publicSummary: string;
     decidedAt: string;
     decidedByName: string;
+    feeNaira: number | null;
   } | null;
   you: { isMember: boolean; seat: Seat | null; canVote: boolean; canEnterForOthers: boolean; canClose: boolean };
 }
@@ -182,7 +183,7 @@ export function castVote(id: string, body: VoteBody) {
   return api<{ tally: Tally }>(`/council/requests/${id}/votes`, { method: 'POST', body });
 }
 
-export function closeVoting(id: string, body: { conditions: string; publicSummary: string }) {
+export function closeVoting(id: string, body: { conditions: string; publicSummary: string; feeNaira?: number }) {
   return api<{ outcome: 'approved' | 'declined'; tally: Tally }>(`/council/requests/${id}/close`, { method: 'POST', body });
 }
 
