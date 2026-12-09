@@ -19,6 +19,7 @@ import { councilRouter } from './modules/council/routes.js';
 import { accessRouter } from './modules/access/routes.js';
 import { accessDeliveryRouter } from './modules/access/delivery.js';
 import { publicDeliveryRouter } from './modules/public/delivery.js';
+import { publicStatisticsRouter } from './modules/public/statistics.js';
 
 export function createApp() {
   const app = express();
@@ -59,6 +60,7 @@ export function createApp() {
   api.use('/access', accessRouter);
   api.use('/access', accessDeliveryRouter);
   api.use('/public', publicDeliveryRouter);
+  api.use('/public', publicStatisticsRouter);
 
   app.use('/api', api);
 

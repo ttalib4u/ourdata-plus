@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { HomePage } from './pages/HomePage';
+import { StatisticsPage } from './pages/StatisticsPage';
 import { RequestPage } from './pages/RequestPage';
 import { TrackPage } from './pages/TrackPage';
 import { DecisionsPage } from './pages/DecisionsPage';
@@ -13,6 +14,7 @@ export default function App() {
         <Route path="request" element={<RequestPage />} />
         <Route path="track" element={<TrackPage />} />
         <Route path="decisions" element={<DecisionsPage />} />
+        <Route path="statistics" element={<StatisticsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
