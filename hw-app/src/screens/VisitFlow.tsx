@@ -365,8 +365,8 @@ export function VisitFlow({ device, dataKey, existing, followUp, onClose }: Prop
             onChange={(e) => setPhone(e.target.value)}
             hint={
               returning?.hasPhone
-                ? 'Leave blank to keep the number we already have. Enter it to send their receipt by SMS.'
-                : 'Used to send their consent receipt by SMS.'
+                ? 'Leave blank to keep the number we already have.'
+                : 'Used only to call them about follow-ups and referrals.'
             }
             autoComplete="off"
           />
@@ -582,16 +582,15 @@ export function VisitFlow({ device, dataKey, existing, followUp, onClose }: Prop
       </div>
       {visit.receiptCode && (
         <section className="receipt">
-          <span className="receipt-label">Their receipt code</span>
+          <span className="receipt-label">Code for their card</span>
           <strong className="receipt-code">{visit.receiptCode}</strong>
           <p>
-            {visit.receiptSms === 'queued'
-              ? `An SMS with this code and their choices goes to ${visit.person.phone} when this phone syncs.`
-              : visit.returning?.hasPhone
-                ? 'No SMS this time, because their number wasn’t entered again. Write this code down for them if they would like it.'
-                : 'No phone number was given. Write this code down for them if they would like it.'}{' '}
-            They can use it to check or change their choices later.
+            Write on their card: this code, their date of birth as you entered it ({visit.person.dateOfBirth}
+            {visit.person.dobEstimated ? ', an estimate' : ''}), and the PHC line
+            {reference?.phc.phone ? ` ${reference.phc.phone}` : ''}. With the code and date of birth they can check or
+            change their choices on the OurData+ website, by calling or texting the PHC line, or at any visit.
           </p>
+          {!reference?.phc.phone && <p className="hint">This PHC has no phone line yet. Ask your administrator to add it.</p>}
         </section>
       )}
       {visit.followUp && (

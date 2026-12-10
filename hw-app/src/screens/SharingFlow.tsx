@@ -88,7 +88,6 @@ export function SharingFlow({ visit, language, consent, consentVersionId, save, 
       step: 'done',
       completedAt: now,
       receiptCode: visit.receiptCode ?? generateReceiptCode(),
-      receiptSms: visit.person.phone ? 'queued' : 'none',
     };
     if (await commit(done)) onFinished();
   };

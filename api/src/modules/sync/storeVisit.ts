@@ -66,7 +66,7 @@ export const visitPayloadSchema = z.object({
     .optional(),
   referral: z.object({ level: z.enum(['urgent', 'high']), createdAt: iso }).optional(),
   receiptCode: z.string().regex(RECEIPT_CODE_PATTERN).optional(),
-  receiptSms: z.enum(['queued', 'none']).optional(),
+
   // Set when the visit was started from a scheduled follow-up: it joins that person's record.
   returning: z.object({ followUpId: z.string().uuid() }).optional(),
   // The next follow-up the health worker booked, if any.
@@ -92,10 +92,6 @@ interface Reason {
   riskId: string;
   level: 'urgent' | 'high';
   message: unknown;
-}
-
-function yesNo(answer?: { answer: 'yes' | 'no' }): string {
-  return answer?.answer === 'yes' ? 'YES' : 'NO';
 }
 
 export async function storeVisit(
@@ -350,19 +346,6 @@ export async function storeVisit(
     );
     if (inserted.rowCount) break;
     receiptCode = generateReceiptCode();
-  }
-
-  /* SMS receipt, queued until an SMS provider is connected */
-  if (p.phone && v.receiptSms === 'queued') {
-    const body =
-      `OurData+ receipt ${receiptCode}. Your choices: screening and care YES, ` +
-      `insurance ${yesNo(v.consents.kadchma)}, community planning ${yesNo(v.consents.planning)}, ` +
-      `research ${yesNo(v.consents.research)}, AI ${yesNo(v.consents.ai)}. ` +
-      'To change a choice, ask your health worker and show this code.';
-    await client.query(
-      `INSERT INTO core.sms_outbox (phone_enc, body_enc, purpose) VALUES ($1, $2, 'consent_receipt')`,
-      [encryptText(p.phone), encryptText(body)],
-    );
   }
 
   await audit(

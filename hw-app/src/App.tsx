@@ -7,6 +7,7 @@ import { useAutoLock } from './lib/hooks';
 import { isRevoked } from './lib/revocation';
 import type { DueFollowUp } from './lib/followUps';
 import type { Visit } from './lib/visits';
+import { ChoicesScreen } from './screens/ChoicesScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MessageScreen } from './screens/MessageScreen';
@@ -19,6 +20,7 @@ import { VisitFlow } from './screens/VisitFlow';
 type View =
   | { name: 'home' }
   | { name: 'history' }
+  | { name: 'choices' }
   | { name: 'visit'; visit?: Visit; followUp?: DueFollowUp; key: string };
 
 type Stage =
@@ -168,6 +170,9 @@ export default function App() {
           />
         );
       }
+      if (stage.view.name === 'choices') {
+        return <ChoicesScreen device={stage.device} onClose={() => showView({ name: 'home' })} />;
+      }
       if (stage.view.name === 'history') {
         return (
           <HistoryScreen
@@ -187,6 +192,7 @@ export default function App() {
           onOpenVisit={(visit) => showView({ name: 'visit', visit, key: visit.localId })}
           onOpenHistory={() => showView({ name: 'history' })}
           onStartFollowUp={(followUp) => showView({ name: 'visit', followUp, key: crypto.randomUUID() })}
+          onOpenChoices={() => showView({ name: 'choices' })}
         />
       );
 

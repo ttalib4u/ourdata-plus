@@ -344,3 +344,16 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .ledger-amount { color: var(--muted); font-weight: 600; font-size: 1rem; margin-left: 6px; font-variant-numeric: tabular-nums; }
 .stats-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 
+
+/* Your data */
+.mydata-choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mydata-choices li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+.mydata-choices li strong { display: block; }
+.mydata-wording { margin-top: 16px; }
+.mydata-wording p { font-size: 1.08rem; line-height: 1.6; }
+.mydata-yesno { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.mydata-langs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.link-like { background: none; border: 0; padding: 0; color: var(--indigo); text-decoration: underline; cursor: pointer; font: inherit; }
+@media (max-width: 520px) { .mydata-choices li { grid-template-columns: 1fr auto; } .mydata-choices li .button { grid-column: 1 / -1; } }
+.alert.success { background: var(--good-soft); color: var(--good); }
+

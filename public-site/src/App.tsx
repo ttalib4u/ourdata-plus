@@ -6,6 +6,7 @@ import { RequestPage } from './pages/RequestPage';
 import { TrackPage } from './pages/TrackPage';
 import { DecisionsPage } from './pages/DecisionsPage';
 import { BenefitsPage } from './pages/BenefitsPage';
+import { MyDataPage } from './pages/MyDataPage';
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="decisions" element={<DecisionsPage />} />
         <Route path="statistics" element={<StatisticsPage />} />
         <Route path="benefits" element={<BenefitsPage />} />
+        <Route path="my-data" element={<MyDataPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

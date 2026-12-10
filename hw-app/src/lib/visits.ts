@@ -139,7 +139,6 @@ export interface Visit {
   screening?: ScreeningState;
   referral?: Referral;
   receiptCode?: string;
-  receiptSms?: 'queued' | 'none';
   returning?: Returning;
   /** null means the health worker decided no follow-up was needed. */
   followUp?: PlannedFollowUp | null;

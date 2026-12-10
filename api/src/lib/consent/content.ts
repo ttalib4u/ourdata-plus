@@ -95,6 +95,6 @@ export const STARTER_CONSENT: ConsentContent = {
     },
   },
   withdrawal: {
-    en: 'You can change or withdraw any of these choices at any time by asking a health worker or using the SMS menu. Answers already used in a finished study without names cannot be taken back.',
+    en: 'You can change or withdraw any of these choices at any time, using the code on your card and your date of birth: ask a health worker, call or text the PHC line on your card, or go to the OurData+ website. Answers already used in a finished study without names cannot be taken back.',
   },
 };

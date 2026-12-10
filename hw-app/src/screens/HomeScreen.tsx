@@ -10,6 +10,7 @@ import {
   UserPlus,
   Wifi,
   WifiOff,
+  ListChecks,
 } from 'lucide-react';
 import { FollowUpsCard } from '../components/FollowUpsCard';
 import { SignInAgain } from '../components/SignInAgain';
@@ -32,6 +33,7 @@ interface Props {
   onOpenVisit: (visit: Visit) => void;
   onOpenHistory: () => void;
   onStartFollowUp: (followUp: DueFollowUp) => void;
+  onOpenChoices: () => void;
 }
 
 function greeting(): string {
@@ -54,6 +56,7 @@ export function HomeScreen({
   onOpenVisit,
   onOpenHistory,
   onStartFollowUp,
+  onOpenChoices,
 }: Props) {
   const online = useOnline();
   const { reference, sync, update } = useReference(device.deviceId, onRevoked);
@@ -158,6 +161,17 @@ export function HomeScreen({
                   ? 'Everything you’ve uploaded, from any phone.'
                   : 'Connect to the internet to see them.'}
             </span>
+          </span>
+          <ChevronRight size={20} aria-hidden="true" className="action-arrow" />
+        </button>
+
+        <button type="button" className="action-card" onClick={onOpenChoices}>
+          <span className="action-icon" aria-hidden="true">
+            <ListChecks size={24} />
+          </span>
+          <span className="action-text">
+            <strong>Change someone’s choices</strong>
+            <span>In person, or after a call or text to the PHC line. Needs their card code and date of birth.</span>
           </span>
           <ChevronRight size={20} aria-hidden="true" className="action-arrow" />
         </button>

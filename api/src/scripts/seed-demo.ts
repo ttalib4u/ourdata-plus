@@ -498,7 +498,6 @@ async function main() {
             { versionId: gad.id, answers: answersFor(gad.definition, Math.max(0, severity - (chance(0.5) ? 1 : 0)), false), complete: true, completedAt: iso(addMinutes(visitStart, 18)) },
           ],
         },
-        receiptSms: 'none',
       };
 
       const fakeReq = { user: { id: worker.id, roles: ['health_worker'], mustChangePassword: false }, ip: '127.0.0.1' } as unknown as Request;
@@ -512,7 +511,7 @@ async function main() {
           );
           await client.query(
             `INSERT INTO governance.consents (person_code, purpose, answer, consent_version_id, language, method, source, answered_at, recorded_by)
-             VALUES ($1, 'research', 'no', $2, 'ha', 'receipt_change', 'change', $3, $4)`,
+             VALUES ($1, 'research', 'no', $2, 'ha', NULL, 'health_worker', $3, $4)`,
             [rows[0].person_code, consentVersionId, iso(addMinutes(visitStart, 60 * 24 * between(3, 20))), worker.id],
           );
         }
