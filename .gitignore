@@ -7,3 +7,4 @@ coverage/
 .DS_Store
 *.log
 hw-app/public/audio/
+api/content-backup.json

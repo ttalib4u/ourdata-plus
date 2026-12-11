@@ -5,7 +5,9 @@
  *   npm run seed:demo -- --confirm
  *   npm run seed:demo -- --confirm --people 120
  *
- * Needs: published PHQ-9/GAD-7 versions and a published consent wording.
+ * Makes Kaduna > Kaduna North > Demo Ward > two demo communities, each with a demo PHC and made-up phone line.
+ * Puts back the consent wording and questionnaires saved in content-backup.json by reset-db, if that file is there.
+ * Otherwise publishes PHQ-9, GAD-7 and the starter consent wording if none is published yet.
  * Re-running adds no new staff or people (they already exist), only 6 fresh requests.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -20,6 +22,10 @@ import type { ToolDefinition } from '../lib/screening/definition.js';
 import { storeVisit, type VisitPayload } from '../modules/sync/storeVisit.js';
 import { generateProposalReference } from '../lib/benefits.js';
 import { tallyVotes, type Seat } from '../lib/council.js';
+import { STARTER_CONSENT } from '../lib/consent/content.js';
+import { definitionSchema } from '../lib/screening/definition.js';
+import { SEED_TOOLS } from '../lib/screening/seeds.js';
+import { BACKUP_FILE, readBackup } from './content-backup.js';
 
 const DEMO_DOMAIN = 'demo.ourdata.test';
 
@@ -44,36 +50,122 @@ const { values } = parseArgs({
 });
 const PEOPLE = Math.max(10, Math.min(2000, Number(values.people) || 300));
 
-/* ---------- Locations: use the first two active PHCs, or make demo ones ---------- */
-async function ensurePhcs(client: PoolClient): Promise<{ id: string; name: string; community: string }[]> {
-  const { rows } = await client.query<{ id: string; name: string; community: string }>(
-    `SELECT p.id, p.name, c.name AS community
-       FROM core.locations p JOIN core.locations c ON c.id = p.parent_id
-      WHERE p.level = 'phc' AND p.is_active
-      ORDER BY p.created_at LIMIT 2`,
-  );
-  if (rows.length === 2) return rows;
+/* ---------- Locations: Kaduna State and Kaduna North LGA are real; everything below them is made up ---------- */
+const DEMO_PHCS = [
+  { community: 'Demo Community A', phc: 'Demo PHC A', phone: '0800 000 0001' },
+  { community: 'Demo Community B', phc: 'Demo PHC B', phone: '0800 000 0002' },
+];
 
-  const add = async (level: string, parentId: string | null, name: string) => {
+async function ensurePhcs(client: PoolClient): Promise<{ id: string; name: string; community: string }[]> {
+  const add = async (level: string, parentId: string | null, name: string, phone: string | null = null) => {
     const found = await client.query<{ id: string }>(
       `SELECT id FROM core.locations WHERE level = $1 AND parent_id IS NOT DISTINCT FROM $2 AND lower(name) = lower($3)`,
       [level, parentId, name],
     );
-    if (found.rows[0]) return found.rows[0].id;
+    if (found.rows[0]) {
+      if (phone) await client.query('UPDATE core.locations SET phone = $2 WHERE id = $1 AND phone IS NULL', [found.rows[0].id, phone]);
+      return found.rows[0].id;
+    }
     const made = await client.query<{ id: string }>(
-      'INSERT INTO core.locations (level, parent_id, name) VALUES ($1, $2, $3) RETURNING id',
-      [level, parentId, name],
+      'INSERT INTO core.locations (level, parent_id, name, phone) VALUES ($1, $2, $3, $4) RETURNING id',
+      [level, parentId, name, phone],
     );
     return made.rows[0].id;
   };
   const state = await add('state', null, 'Kaduna');
-  const lga = await add('lga', state, 'Demo LGA');
+  const lga = await add('lga', state, 'Kaduna North');
   const ward = await add('ward', lga, 'Demo Ward');
-  for (const n of ['A', 'B']) {
-    const community = await add('community', ward, `Demo Community ${n}`);
-    await add('phc', community, `Demo PHC ${n}`);
+  const out: { id: string; name: string; community: string }[] = [];
+  for (const d of DEMO_PHCS) {
+    const community = await add('community', ward, d.community);
+    out.push({ id: await add('phc', community, d.phc, d.phone), name: d.phc, community: d.community });
   }
-  return ensurePhcs(client);
+  return out;
+}
+
+/* ---------- Questionnaires and consent wording: restored from the backup, else published from the starters ---------- */
+async function ensurePublished(client: PoolClient, ids: Map<string, string>) {
+  const admin = ids.get('host.admin')!;
+  const reviewer = ids.get('safety.board1')!;
+  const done: string[] = [];
+  const publish = (table: string, id: string, note: string) =>
+    client.query(
+      `UPDATE ${table} SET status = 'published', submitted_by = $2, submitted_at = now(), reviewed_by = $3, reviewed_at = now(),
+              review_note = $4, published_by = $2, published_at = now(), updated_at = now()
+        WHERE id = $1`,
+      [id, admin, reviewer, note],
+    );
+  const addToolVersion = async (toolId: string, definition: unknown) =>
+    (
+      await client.query<{ id: string }>(
+        `INSERT INTO core.tool_versions (tool_id, version, definition, created_by)
+         VALUES ($1, (SELECT coalesce(max(version), 0) + 1 FROM core.tool_versions WHERE tool_id = $1), $2, $3) RETURNING id`,
+        [toolId, definition, admin],
+      )
+    ).rows[0].id;
+  const addConsentVersion = async (content: unknown) =>
+    (
+      await client.query<{ id: string }>(
+        `INSERT INTO governance.consent_versions (version, content, created_by)
+         VALUES ((SELECT coalesce(max(version), 0) + 1 FROM governance.consent_versions), $1, $2) RETURNING id`,
+        [content, admin],
+      )
+    ).rows[0].id;
+  const toolIdFor = async (code: string, name: string, description: string | null) => {
+    const found = await client.query<{ id: string }>('SELECT id FROM core.screening_tools WHERE code = $1', [code]);
+    if (found.rows[0]) return { id: found.rows[0].id, fresh: false };
+    const made = await client.query<{ id: string }>(
+      'INSERT INTO core.screening_tools (code, name, description, created_by) VALUES ($1, $2, $3, $4) RETURNING id',
+      [code, name, description, admin],
+    );
+    return { id: made.rows[0].id, fresh: true };
+  };
+
+  /* 1. Your own wording, saved before the reset. Only into an empty database, so nothing is overwritten. */
+  const backup = readBackup();
+  if (backup) {
+    for (const t of backup.tools) {
+      const tool = await toolIdFor(t.code, t.name, t.description);
+      if (!tool.fresh) continue;
+      if (t.published) await publish('core.tool_versions', await addToolVersion(tool.id, t.published), 'Restored from backup');
+      if (t.draft) await addToolVersion(tool.id, t.draft); // stays a draft for the safety team to finish
+      done.push(`${t.code} from ${BACKUP_FILE}`);
+    }
+    const anyConsent = await client.query('SELECT 1 FROM governance.consent_versions LIMIT 1');
+    if (!anyConsent.rows.length && (backup.consent.published || backup.consent.draft)) {
+      if (backup.consent.published) {
+        await publish('governance.consent_versions', await addConsentVersion(backup.consent.published), 'Restored from backup');
+      }
+      if (backup.consent.draft) await addConsentVersion(backup.consent.draft);
+      done.push(`consent wording from ${BACKUP_FILE}`);
+    }
+  }
+
+  /* 2. Anything still not published: the starters, so the demo can run */
+  for (const seed of SEED_TOOLS.filter((t) => ['PHQ9', 'GAD7'].includes(t.code))) {
+    const tool = await toolIdFor(seed.code, seed.name, seed.description);
+    const live = await client.query(`SELECT 1 FROM core.tool_versions WHERE tool_id = $1 AND status = 'published'`, [tool.id]);
+    if (live.rows.length) continue;
+    const draft = await client.query<{ id: string }>(
+      `SELECT id FROM core.tool_versions WHERE tool_id = $1 AND status IN ('draft', 'submitted', 'approved')`,
+      [tool.id],
+    );
+    await publish(
+      'core.tool_versions',
+      draft.rows[0]?.id ?? (await addToolVersion(tool.id, definitionSchema.parse(seed.definition))),
+      'Approved for the demo',
+    );
+    done.push(`${seed.code} ${draft.rows[0] ? 'draft' : 'starter'}`);
+  }
+  const consent = await client.query(`SELECT 1 FROM governance.consent_versions WHERE status = 'published'`);
+  if (!consent.rows.length) {
+    const draft = await client.query<{ id: string }>(
+      `SELECT id FROM governance.consent_versions WHERE status IN ('draft', 'submitted', 'approved')`,
+    );
+    await publish('governance.consent_versions', draft.rows[0]?.id ?? (await addConsentVersion(STARTER_CONSENT)), 'Approved for the demo');
+    done.push(`consent wording ${draft.rows[0] ? 'draft' : 'starter'}`);
+  }
+  return done;
 }
 
 /* ---------- Staff ---------- */
@@ -395,22 +487,6 @@ async function main() {
     return;
   }
 
-  // Everything the phone would need must already be published.
-  const { rows: tools } = await pool.query<{ id: string; code: string; definition: ToolDefinition }>(
-    `SELECT DISTINCT ON (t.code) v.id, t.code, v.definition
-       FROM core.tool_versions v JOIN core.screening_tools t ON t.id = v.tool_id
-      WHERE v.status = 'published' AND t.code IN ('PHQ9', 'GAD7')
-      ORDER BY t.code, v.version DESC`,
-  );
-  const { rows: consentRows } = await pool.query<{ id: string }>(
-    `SELECT id FROM governance.consent_versions WHERE status = 'published' ORDER BY version DESC LIMIT 1`,
-  );
-  if (tools.length < 2 || !consentRows[0]) {
-    throw new Error('Publish PHQ-9, GAD-7 and a consent wording in the dashboard first, then run this again.');
-  }
-  const phq = tools.find((t) => t.code === 'PHQ9')!;
-  const gad = tools.find((t) => t.code === 'GAD7')!;
-  const consentVersionId = consentRows[0].id;
 
   const password = `Demo-${randomBytes(6).toString('base64url')}`;
   const passwordHash = await hashPassword(password);
@@ -423,9 +499,25 @@ async function main() {
       const id = staff.ids.get(s.key)!;
       workers.push({ id, deviceId: await ensureDevice(client, id), phc: s.phc! });
     }
-    return { phcs, staff, workers };
+    const published = await ensurePublished(client, staff.ids);
+    return { phcs, staff, workers, published };
   });
 
+  // Everything the phone needs is published now
+  const { rows: tools } = await pool.query<{ id: string; code: string; definition: ToolDefinition }>(
+    `SELECT DISTINCT ON (t.code) v.id, t.code, v.definition
+       FROM core.tool_versions v JOIN core.screening_tools t ON t.id = v.tool_id
+      WHERE v.status = 'published' AND t.code IN ('PHQ9', 'GAD7')
+      ORDER BY t.code, v.version DESC`,
+  );
+  const { rows: consentRows } = await pool.query<{ id: string }>(
+    `SELECT id FROM governance.consent_versions WHERE status = 'published' ORDER BY version DESC LIMIT 1`,
+  );
+  const phq = tools.find((t) => t.code === 'PHQ9')!;
+  const gad = tools.find((t) => t.code === 'GAD7')!;
+  const consentVersionId = consentRows[0].id;
+
+  if (setup.published.length) console.log(`Published: ${setup.published.join(', ')}`);
   console.log(`PHCs: ${setup.phcs.map((p) => p.name).join(' and ')}`);
   console.log(`Staff: ${setup.staff.created} created, ${STAFF.length - setup.staff.created} already there`);
 
