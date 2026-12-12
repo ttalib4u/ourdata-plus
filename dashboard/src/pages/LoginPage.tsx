@@ -38,6 +38,7 @@ export function LoginPage() {
       <h1>Sign in</h1>
       <p className="muted lead">Use the account your administrator created for you.</p>
 
+      <DemoSwitcher />
       <form onSubmit={handleSubmit}>
         {error && (
           <div className="alert error" role="alert">
@@ -60,7 +61,7 @@ export function LoginPage() {
 
       <p className="hint center">Forgot your password? Ask your administrator to reset it.</p>
 
-      <DemoSwitcher />
+
     </AuthShell>
   );
 }
