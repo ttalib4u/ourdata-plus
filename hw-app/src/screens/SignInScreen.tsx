@@ -32,6 +32,7 @@ export function SignInScreen({ onSignedIn, onDemoReady }: Props) {
 
   return (
     <Screen title="Sign in" intro="Use the account your administrator created for you. You need internet the first time.">
+      <DemoWorkerPicker onReady={onDemoReady} />
       <form onSubmit={submit}>
         <ErrorBox message={error} />
         <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -40,7 +41,7 @@ export function SignInScreen({ onSignedIn, onDemoReady }: Props) {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <DemoWorkerPicker onReady={onDemoReady} />
+
     </Screen>
   );
 }
