@@ -40,6 +40,8 @@ import {
   USER_ADMIN_ROLES,
 } from '../lib/roles';
 import { Brand } from './Brand';
+import { HeartHandshake } from 'lucide-react';
+import { KADCHMA_ROLES } from '../lib/roles';
 
 export function Layout() {
   const { user, logout } = useAuth();
@@ -198,6 +200,12 @@ export function Layout() {
             <NavLink to="/access" onClick={close}>
               <ShieldCheck size={18} aria-hidden="true" />
               Access
+            </NavLink>
+          )}
+          {user?.roles.some((r) => KADCHMA_ROLES.includes(r)) && (
+            <NavLink to="/kadchma" onClick={close}>
+              <HeartHandshake size={18} aria-hidden="true" />
+              KADCHMA
             </NavLink>
           )}
           {canSeeActivity && (

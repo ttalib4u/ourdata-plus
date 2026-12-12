@@ -52,4 +52,7 @@ export const BENEFIT_ADMIN_ROLES: Role[] = ['host_admin', 'system_admin'];
 
 export const ACCESS_ROLES: Role[] = ['system_admin', 'host_admin', 'safety_committee'];
 
+export const KADCHMA_ROLES: Role[] = ['host_admin'];
+
+
 

@@ -15,7 +15,8 @@
     "create-admin": "tsx src/scripts/create-admin.ts",
     "seed:tools": "tsx src/scripts/seed-tools.ts",
     "seed:demo": "tsx src/scripts/seed-demo.ts",
-    "reset:db": "tsx src/scripts/reset-db.ts"
+    "reset:db": "tsx src/scripts/reset-db.ts",
+    "demo:people": "tsx src/scripts/list-demo-people.ts"
   },
   "license": "ISC",
   "type": "module",

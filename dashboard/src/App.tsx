@@ -23,6 +23,8 @@ import { AccessPage } from './pages/AccessPage';
 import { AccessDetailPage } from './pages/AccessDetailPage';
 import { BenefitsPage } from './pages/BenefitsPage';
 import { BenefitProposalPage } from './pages/BenefitProposalPage';
+import { KadchmaPage } from './pages/KadchmaPage';
+import { KADCHMA_ROLES } from './lib/roles';
 
 export default function App() {
   return (
@@ -129,6 +131,14 @@ export default function App() {
           element={
             <RequireAuth roles={BENEFIT_ROLES}>
               <BenefitProposalPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="kadchma"
+          element={
+            <RequireAuth roles={KADCHMA_ROLES}>
+              <KadchmaPage />
             </RequireAuth>
           }
         />

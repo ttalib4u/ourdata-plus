@@ -165,7 +165,7 @@ export async function storeVisit(
           SET first_name_enc = $2, middle_name_enc = $3, last_name_enc = $4,
               phone_enc = COALESCE($5, phone_enc), address_enc = COALESCE($6, address_enc),
               community = $7,
-              kadchma_status = CASE WHEN kadchma_status = 'enrolled' THEN kadchma_status ELSE $8 END,
+              kadchma_status = CASE WHEN kadchma_status IN ('enrolled', 'sent') THEN kadchma_status ELSE $8 END,
               id_type = COALESCE($9, id_type), id_number_enc = COALESCE($10, id_number_enc),
               id_number_hash = COALESCE($11, id_number_hash),
               updated_at = now()
