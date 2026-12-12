@@ -27,6 +27,7 @@ import { publicBenefitsRouter } from './modules/public/benefits.js';
 import { publicMyDataRouter } from './modules/public/myData.js';
 import { syncChoicesRouter } from './modules/sync/choices.js';
 import { kadchmaRouter } from './modules/kadchma/routes.js';
+import { publicDemoRouter } from './modules/demo/routes.js';
 
 export function createApp() {
   const app = express();
@@ -75,6 +76,7 @@ export function createApp() {
   api.use('/public', publicMyDataRouter);
   api.use('/sync', syncChoicesRouter);
   api.use('/kadchma', kadchmaRouter);
+  api.use('/public', publicDemoRouter);
 
   app.use('/api', api);
 

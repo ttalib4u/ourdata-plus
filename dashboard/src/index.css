@@ -570,3 +570,10 @@ tr.overdue-row td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
 .kd-link:hover:not(:disabled) { background: none; border: 0; color: var(--indigo-hover, #23307a); }
 .rq-panel .table-wrap { margin: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 
+
+/* Test mode account switcher */
+.demo-switcher { margin-top: 24px; padding: 14px; border: 1px dashed var(--warning); border-radius: var(--radius-md); background: var(--warning-soft); display: grid; gap: 8px; font-size: 0.92rem; }
+.demo-switcher select { width: 100%; min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font: inherit; }
+.demo-switcher.compact { margin: 0 0 10px; padding: 10px; font-size: 0.82rem; }
+.demo-switcher .demo-error { margin: 0; color: var(--danger); }
+

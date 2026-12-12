@@ -635,3 +635,10 @@ a.button {
 .receipt-label svg { vertical-align: -3px; }
 .receipt-code.follow-up-date { font-size: 1.35rem; letter-spacing: 0; }
 
+
+/* Test mode */
+.demo-picker { margin-top: 28px; padding: 16px; border: 1px dashed var(--warn); border-radius: 14px; background: var(--surface); }
+.demo-picker p { margin-top: 0; }
+.demo-picker select { width: 100%; min-height: 48px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); font: inherit; color: var(--ink); }
+.demo-pin { text-align: center; color: var(--muted); margin: 12px 0 0; }
+

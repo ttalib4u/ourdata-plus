@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { TextInput } from '../components/fields';
 import { api, messageFrom } from '../lib/api';
+import { DemoParticipantPick } from '../components/DemoPick';
 
 type Purpose = 'planning' | 'research' | 'ai';
 type Language = 'en' | 'ha' | 'pcm';
@@ -112,6 +113,12 @@ export function MyDataPage() {
               {error}
             </div>
           )}
+          <DemoParticipantPick
+            onPick={(c, d) => {
+              setCode(c);
+              setDob(d);
+            }}
+          />
           <TextInput label="Code on your card" value={code} onChange={(v) => setCode(v.toUpperCase())} maxLength={12} autoComplete="off" hint="For example FRDF-HZKR" />
           <TextInput label="Date of birth" type="date" value={dob} onChange={setDob} />
           <div className="form-actions end">

@@ -719,7 +719,13 @@ async function main() {
   const made = await withTransaction(async (client) => {
     const out: { label: string; reference: string; trackingKey: string }[] = [];
     for (const r of demoRequests(setup.phcs.map((p) => p.id))) {
-      out.push({ label: r.label, ...(await insertRequest(client, r.input)) });
+      const request = await insertRequest(client, r.input);
+      // Kept in plain text for the demo request list on the Track page (test mode only)
+      await client.query(
+        'INSERT INTO governance.demo_tracking_keys (reference, tracking_key, label) VALUES ($1, $2, $3)',
+        [request.reference, request.trackingKey, r.label],
+      );
+      out.push({ label: r.label, ...request });
     }
     return out;
   });

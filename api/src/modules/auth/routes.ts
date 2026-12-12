@@ -30,7 +30,7 @@ function clearRefreshCookie(res: Response) {
   res.clearCookie(COOKIE_NAME, { path: '/api/auth' });
 }
 
-async function issueTokens(res: Response, userId: string, roles: Role[]): Promise<string> {
+export async function issueTokens(res: Response, userId: string, roles: Role[]): Promise<string> {
   const refresh = newRefreshToken();
   await pool.query(
     `INSERT INTO core.refresh_tokens (user_id, token_hash, expires_at)

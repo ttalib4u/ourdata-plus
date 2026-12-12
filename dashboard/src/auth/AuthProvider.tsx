@@ -50,6 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         applySession(data);
       },
+      demoLogin: async (email) => {
+        const data = await api<SessionResponse>('/public/demo/login', { method: 'POST', body: { email } });
+        applySession(data);
+      },
       logout: async () => {
         try {
           await api<void>('/auth/logout', { method: 'POST' });

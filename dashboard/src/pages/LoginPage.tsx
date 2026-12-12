@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { useAuth } from '../auth/useAuth';
 import { AuthShell } from '../components/AuthShell';
 import { PasswordField, TextField } from '../components/fields';
+import { DemoSwitcher } from '../components/DemoSwitcher';
 
 export function LoginPage() {
   const { status, login } = useAuth();
@@ -58,6 +59,8 @@ export function LoginPage() {
       </form>
 
       <p className="hint center">Forgot your password? Ask your administrator to reset it.</p>
+
+      <DemoSwitcher />
     </AuthShell>
   );
 }

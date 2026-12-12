@@ -7,6 +7,8 @@ export interface AuthValue {
   status: AuthStatus;
   user: SessionUser | null;
   login: (email: string, password: string) => Promise<void>;
+  /** Test mode only: sign in as a demo account without a password. */
+  demoLogin: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }

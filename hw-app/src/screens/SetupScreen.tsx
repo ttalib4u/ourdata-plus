@@ -1,16 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { NewPinFlow } from '../components/NewPinFlow';
 import { Busy, ErrorBox, Field, Screen } from '../components/ui';
-import { api, messageFrom, type SessionUser } from '../lib/api';
-import {
-  generateDataKey,
-  PBKDF2_ITERATIONS,
-  pinWrappingKey,
-  randomSalt,
-  recoveryWrappingKey,
-  wrapDataKey,
-} from '../lib/crypto';
-import { saveSetup, type DeviceInfo } from '../lib/db';
+import { messageFrom, type SessionUser } from '../lib/api';
+import type { DeviceInfo } from '../lib/db';
+import { registerThisPhone } from '../lib/setup';
 
 interface Props {
   user: SessionUser;
@@ -41,39 +34,7 @@ export function SetupScreen({ user, onDone }: Props) {
     }
     setStep('working');
     try {
-      setProgress('Registering this phone…');
-      const registration = await api<{ deviceId: string; recoverySecret: string }>('/devices/register', {
-        method: 'POST',
-        body: { label: label.trim(), userAgent: navigator.userAgent.slice(0, 300) },
-      });
-
-      setProgress('Securing this phone…');
-      const dataKey = await generateDataKey();
-      const salt = randomSalt();
-      const pinKey = await pinWrappingKey(pin, salt, PBKDF2_ITERATIONS);
-      const recoveryKey = await recoveryWrappingKey(registration.recoverySecret);
-      const [wrappedByPin, wrappedByRecovery] = await Promise.all([
-        wrapDataKey(dataKey, pinKey),
-        wrapDataKey(dataKey, recoveryKey),
-      ]);
-
-      const device: DeviceInfo = {
-        deviceId: registration.deviceId,
-        userId: user.id,
-        fullName: user.fullName,
-        email: user.email,
-        phcId: user.phcId ?? '',
-        phcName: user.phcName ?? '',
-        label: label.trim(),
-        registeredAt: new Date().toISOString(),
-      };
-      await saveSetup(device, { salt, iterations: PBKDF2_ITERATIONS, wrappedByPin, wrappedByRecovery });
-
-      try {
-        await navigator.storage?.persist?.();
-      } catch {
-        // Not critical.
-      }
+      const { device, dataKey } = await registerThisPhone(user, label.trim(), pin, setProgress);
       onDone(device, dataKey);
     } catch (err) {
       setError(messageFrom(err));

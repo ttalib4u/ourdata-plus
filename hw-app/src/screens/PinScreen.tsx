@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DemoPinHint, DemoWorkerPicker } from '../components/DemoWorkerPicker';
 import { PinPad } from '../components/PinPad';
 import { Busy, ErrorBox, Screen } from '../components/ui';
 import { pinWrappingKey, unwrapDataKey } from '../lib/crypto';
@@ -10,9 +11,11 @@ interface Props {
   onUnlocked: (dataKey: CryptoKey) => void;
   onLockedOut: () => void;
   onForgot: () => void;
+  /** Test mode: switched to another demo health worker */
+  onDemoReady: (device: DeviceInfo, dataKey: CryptoKey) => void;
 }
 
-export function PinScreen({ device, onUnlocked, onLockedOut, onForgot }: Props) {
+export function PinScreen({ device, onUnlocked, onLockedOut, onForgot, onDemoReady }: Props) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,9 +64,11 @@ export function PinScreen({ device, onUnlocked, onLockedOut, onForgot }: Props) 
         shakeKey={shakeKey}
       />
       {busy && <Busy text="Unlocking…" />}
+      <DemoPinHint />
       <button type="button" className="text-button" onClick={onForgot}>
         Forgot your PIN?
       </button>
+      <DemoWorkerPicker onReady={onDemoReady} />
     </Screen>
   );
 }

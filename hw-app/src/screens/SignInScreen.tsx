@@ -1,8 +1,16 @@
 import { useState, type FormEvent } from 'react';
+import { DemoWorkerPicker } from '../components/DemoWorkerPicker';
 import { ErrorBox, Field, Screen } from '../components/ui';
 import { login, messageFrom, type SessionUser } from '../lib/api';
+import type { DeviceInfo } from '../lib/db';
 
-export function SignInScreen({ onSignedIn }: { onSignedIn: (user: SessionUser) => void }) {
+interface Props {
+  onSignedIn: (user: SessionUser) => void;
+  /** Test mode: a demo health worker was picked and the phone is already set up */
+  onDemoReady: (device: DeviceInfo, dataKey: CryptoKey) => void;
+}
+
+export function SignInScreen({ onSignedIn, onDemoReady }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +40,7 @@ export function SignInScreen({ onSignedIn }: { onSignedIn: (user: SessionUser) =
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <DemoWorkerPicker onReady={onDemoReady} />
     </Screen>
   );
 }

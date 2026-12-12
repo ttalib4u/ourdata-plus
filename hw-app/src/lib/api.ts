@@ -88,6 +88,13 @@ export async function login(email: string, password: string): Promise<SessionUse
   return data.user;
 }
 
+/** Test mode only: sign in as a demo health worker without a password. */
+export async function demoLogin(email: string): Promise<SessionUser> {
+  const data = await api<SessionResponse>('/public/demo/login', { method: 'POST', body: { email } });
+  accessToken = data.accessToken;
+  return data.user;
+}
+
 export async function changePassword(currentPassword: string, newPassword: string): Promise<SessionUser> {
   const data = await api<SessionResponse>('/auth/change-password', {
     method: 'POST',

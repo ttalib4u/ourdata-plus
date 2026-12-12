@@ -357,3 +357,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 @media (max-width: 520px) { .mydata-choices li { grid-template-columns: 1fr auto; } .mydata-choices li .button { grid-column: 1 / -1; } }
 .alert.success { background: var(--good-soft); color: var(--good); }
 
+
+/* Test mode */
+.demo-pick { margin-bottom: 18px; padding: 14px 16px; border: 1px dashed var(--warn); border-radius: 14px; display: grid; gap: 6px; }
+.demo-pick p { margin: 0 0 4px; }
+.demo-pick label { font-weight: 600; }
+

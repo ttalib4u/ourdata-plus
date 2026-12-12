@@ -40,6 +40,7 @@ import {
   USER_ADMIN_ROLES,
 } from '../lib/roles';
 import { Brand } from './Brand';
+import { DemoSwitcher } from './DemoSwitcher';
 import { HeartHandshake } from 'lucide-react';
 import { KADCHMA_ROLES } from '../lib/roles';
 
@@ -259,6 +260,7 @@ export function Layout() {
             Sign out
           </button>
         </div>
+        <DemoSwitcher compact onSwitched={close} />
       </aside>
 
       {menuOpen && <div className="scrim" onClick={close} aria-hidden="true" />}

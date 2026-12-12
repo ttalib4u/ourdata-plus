@@ -13,6 +13,11 @@ const schema = z.object({
     .string()
     .default('loopback')
     .transform((v) => (v === 'true' ? true : /^\d+$/.test(v) ? Number(v) : v)),
+  // Test deployments only: lets testers switch between demo accounts without passwords. Never on a real pilot.
+  DEMO_MODE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });
 
 export const config = schema.parse(process.env);

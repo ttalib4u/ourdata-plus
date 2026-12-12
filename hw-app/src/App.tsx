@@ -124,7 +124,7 @@ export default function App() {
       return <div className="loading">Opening OurData+…</div>;
 
     case 'signIn':
-      return <SignInScreen onSignedIn={continueAfterSignIn} />;
+      return <SignInScreen onSignedIn={continueAfterSignIn} onDemoReady={(device, dataKey) => setStage(unlocked(device, dataKey))} />;
 
     case 'changePassword':
       return (
@@ -143,6 +143,7 @@ export default function App() {
           onUnlocked={(dataKey) => setStage(unlocked(stage.device, dataKey))}
           onLockedOut={() => setStage({ name: 'recovery', device: stage.device, reason: 'lockedOut' })}
           onForgot={() => setStage({ name: 'recovery', device: stage.device, reason: 'forgot' })}
+          onDemoReady={(device, dataKey) => setStage(unlocked(device, dataKey))}
         />
       );
 
